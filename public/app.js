@@ -54,7 +54,7 @@ function render(){
  $('#profile-actions').innerHTML=(workspace?'<button data-page="settings">Settings</button>':'')+
   (mode==='cloud'||mode==='unavailable'?btn('Log out','logout'):'');
  document.title='Project 2028 · '+(pages.find(p=>pageKey(p)===path())||'Overview');
- $('#nav').innerHTML=pages.filter(p=>p!=='Settings').map(p=>'<button data-page="'+pageKey(p)+'" class="'+(pageKey(p)===path()?'active':'')+'">'+p+'</button>').join('');
+ $('#nav').innerHTML=pages.filter(p=>p!=='Overview'&&p!=='Settings').map(p=>'<button data-page="'+pageKey(p)+'" class="'+(pageKey(p)===path()?'active':'')+'">'+p+'</button>').join('');
  storage();
  if(!['local','cloud'].includes(mode)){
   $('#app').innerHTML='<section class="panel" style="max-width:480px;margin:50px auto"><p class="eyebrow">Project 2028</p><h1>'+ (mode==='login'?'Your private workspace':mode==='loading'?'Loading workspace':'Cloud unavailable')+'</h1><p class="muted">'+(mode==='login'?'Enter your private access password to retrieve your study data.':mode==='loading'?'Connecting to storage.':'We couldn’t load your workspace. Retry the connection or open your profile to log out.')+'</p><div class="spacer"></div>'+(mode==='login'?'<form id="loginform">'+field('Access password','password','','password','required autocomplete="current-password"')+'<button class="primary" type="submit">Sign in</button></form>':btn('Retry','reload'))+'</section>';return

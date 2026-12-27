@@ -19,7 +19,7 @@ test('all seven workspace views plus dashboard render from seeded data',async()=
    const html=navigate(hash);assert.ok(html.includes(heading),heading);assert.ok(html.length>500);assert.ok(!html.includes('NaN'));
   }
   const overview=navigate('dashboard');
-  assert.doesNotMatch(elements.get('#nav').innerHTML,/Settings/);
+  assert.doesNotMatch(elements.get('#nav').innerHTML,/Overview|Settings/);
   await click('account');
   assert.equal(elements.get('#profile-actions').hidden,false);
   assert.match(elements.get('#profile-actions').innerHTML,/Settings/);
