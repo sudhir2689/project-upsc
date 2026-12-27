@@ -18,7 +18,7 @@ function storage(){
  const bar=$('#storagebar');
  if(mode==='local')bar.innerHTML='<div class="storage">Local preview · data stays in this browser <button data-action="export">Export backup</button></div>';
  else if(mode==='cloud'&&oldDraft)bar.innerHTML='<div class="storage warning">Unsynced draft found · editing paused <button data-action="draft-export">Export draft</button><button data-action="clear-draft">Resolve draft</button>'+'</div>';
- else if(mode==='cloud')bar.innerHTML='<div class="storage'+(dirty||saving?' warning':'')+'">'+(locked?'Cloud conflict · changes preserved locally; export before reloading':dirty||saving?'Unsynced changes · '+(saving?'saving…':'retry needed'):'Private cloud workspace · MongoDB synced')+(dirty?'<button data-action="retry">Retry</button><button data-action="export">Export</button>':'')+'</div>';
+ else if(mode==='cloud'&&!saving&&(locked||dirty))bar.innerHTML='<div class="storage warning">'+(locked?'Cloud conflict · changes preserved locally; export before reloading':'Unsynced changes · retry needed')+(locked?'':'<button data-action="retry">Retry</button>')+'<button data-action="export">Export</button></div>';
  else bar.innerHTML='';
 
 }
