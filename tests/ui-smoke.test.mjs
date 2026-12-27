@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+test('all seven workspace views plus dashboard render from seeded data',async()=>{
+ const elements=new Map(),windowHandlers={},documentHandlers={},elementHandlers=new Map(),store=new Map();
+ const node=(key)=>({innerHTML:'',textContent:'',classList:{add(){},remove(){}},addEventListener(k,fn){elementHandlers.set(key+':'+k,fn)},showModal(){},close(){}});
+ globalThis.document={querySelector(k){if(!elements.has(k))elements.set(k,node(k));return elements.get(k)},querySelectorAll(){return []},addEventListener(k,fn){documentHandlers[k]=fn},title:''};
+ globalThis.location={hostname:'localhost',hash:'#dashboard'};
+ globalThis.window={addEventListener(k,fn){windowHandlers[k]=fn}};
+ globalThis.localStorage={getItem(k){return store.get(k)||null},setItem(k,v){store.set(k,v)},removeItem(k){store.delete(k)}};
+ const old=globalThis.setInterval;globalThis.setInterval=()=>0;
+
+ const oldFormData=globalThis.FormData,oldNow=Date.now;
+ const navigate=hash=>{location.hash='#'+hash;windowHandlers.hashchange();return elements.get('#app').innerHTML};
+ const click=(action,id='')=>documentHandlers.click({target:{closest(){return {dataset:{action,id}}}}});
+ const submit=data=>{globalThis.FormData=class extends Map{constructor(){super(Object.entries(data))}};elementHandlers.get('#modalform:submit')({preventDefault(){},target:{}});globalThis.FormData=oldFormData;Date.now=oldNow};
+ try {
+  await import('../public/app.js');
+  for(const [hash,heading] of [['dashboard','Your study workspace'],['upsc','UPSC preparation'],['cat','CAT preparation'],['calendar','Study calendar'],['to-do','Your tasks'],['analytics','Analytics'],['study-logs','Study logs'],['settings','Planning &amp; settings']]){
+   const html=navigate(hash);assert.ok(html.includes(heading),heading);assert.ok(html.length>500);assert.ok(!html.includes('NaN'));
+  }
+  const overview=navigate('dashboard');
+  for(const heading of ['UPSC completion','CAT completion','UPSC remaining lectures','CAT remaining lectures','Overall study timer','358','190','11.4%','0.0%'])assert.ok(overview.includes(heading),heading);
+  assert.equal((overview.match(/class="panel metric"/g)||[]).length,4);
+  assert.ok(!overview.includes('UPSC target')&&!overview.includes('CAT target')&&!overview.includes('Today’s lecture plan'));
+  const upsc=navigate('upsc');
+  assert.ok(upsc.includes('UPSC timer')&&upsc.includes('UPSC target'));
+  assert.ok(!upsc.includes('CAT timer')&&!upsc.includes('CAT target'));
+  const cat=navigate('cat');
+  assert.ok(cat.includes('CAT timer')&&cat.includes('CAT target')&&cat.includes('0 / 190 lectures'));
+  assert.ok(!cat.includes('UPSC timer')&&!cat.includes('UPSC target'));
+  await click('timer-open','CAT');assert.ok(elements.get('#modalbody').innerHTML.includes('type="hidden" name="category" value="CAT"'));
+  submit({category:'UPSC',label:'Quant practice'}); // scoped action overrides the supplied form category
+  let state=JSON.parse(store.get('project2028.local.v1'));assert.equal(state.timer.category,'CAT');
+  assert.ok(navigate('upsc').includes('A different study session is active'));
+  assert.ok(!navigate('upsc').includes('Quant practice'));
+  assert.ok(navigate('dashboard').includes('CAT · Quant practice'));
+  assert.ok(navigate('cat').includes('CAT · Quant practice'));
+  const started=state.timer.runningSince;
+  Date.now=()=>started+30_000;
+  await click('finish','CAT'); Date.now=oldNow;
+  state=JSON.parse(store.get('project2028.local.v1'));
+  assert.equal(state.timer,null);assert.equal(state.sessions.length,1);
+  assert.equal(state.sessions[0].category,'CAT');assert.equal(state.sessions[0].seconds,30);
+  assert.ok(navigate('dashboard').includes('CAT 00:00:30'));
+  assert.ok(navigate('cat').includes('00:00:30'));
+  assert.ok(!navigate('upsc').includes('00:00:30'));
+  await click('upsc-target');submit({target:'2027-12-25',upscDate:''});
+  state=JSON.parse(store.get('project2028.local.v1'));assert.equal(state.settings.target,'2027-12-25');assert.equal(state.settings.percentile,99.8);
+  navigate('cat');await click('cat-target');submit({percentile:'99.9',score:'130',catDate:''});
+  state=JSON.parse(store.get('project2028.local.v1'));assert.equal(state.settings.percentile,99.9);assert.equal(state.settings.score,130);assert.equal(state.settings.target,'2027-12-25');
+  // Complete a CAT lecture and verify independent overview counts.
+  const id=state.subjects.find(x=>x.group==='CAT').items[0].id;
+  documentHandlers.change({target:{dataset:{change:'lecture',id},checked:true}});
+  state=JSON.parse(store.get('project2028.local.v1'));
+  assert.equal(state.subjects.filter(x=>x.group==='CAT').flatMap(x=>x.items).filter(x=>x.done).length,1);
+  const updated=navigate('dashboard');assert.ok(updated.includes('189')&&updated.includes('358'));
+ } finally {globalThis.setInterval=old;globalThis.FormData=oldFormData;Date.now=oldNow}
+});
