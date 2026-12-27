@@ -12,6 +12,13 @@ const authenticated=e=>{const match=(e.headers.cookie||'').match(/(?:^|;\s*)p28_
 let connection;
 async function connect(){if(mongoose.connection.readyState===1)return;connection??=mongoose.connect(process.env.MONGODB_URI,{serverSelectionTimeoutMS:8000,maxPoolSize:5}).catch(e=>{connection=null;throw e});await connection}
 export async function handler(event){
+ console.log("Environment check:", {
+   MONGODB_URI: Boolean(process.env.MONGODB_URI),
+   APP_PASSWORD: Boolean(process.env.APP_PASSWORD),
+   SESSION_SECRET: Boolean(process.env.SESSION_SECRET),
+   passwordValid: (process.env.APP_PASSWORD?.length || 0) >= 24,
+   secretValid: (process.env.SESSION_SECRET?.length || 0) >= 32
+ });
  if(!process.env.MONGODB_URI||!process.env.APP_PASSWORD||process.env.APP_PASSWORD.length<24||!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)return response(503,{error:'Cloud credentials have not been configured securely'});
  const method=event.httpMethod;
  if(!['GET','POST','PUT'].includes(method))return response(405,{error:'Method not allowed'});
