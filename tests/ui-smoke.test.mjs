@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 test('all seven workspace views plus dashboard render from seeded data',async()=>{
  const elements=new Map(),windowHandlers={},documentHandlers={},elementHandlers=new Map(),store=new Map();
- const node=(key)=>({innerHTML:'',textContent:'',classList:{add(){},remove(){}},addEventListener(k,fn){elementHandlers.set(key+':'+k,fn)},showModal(){},close(){}});
+ const node=(key)=>({hidden:true,setAttribute(){},innerHTML:'',textContent:'',classList:{add(){},remove(){}},addEventListener(k,fn){elementHandlers.set(key+':'+k,fn)},showModal(){},close(){}});
  globalThis.document={querySelector(k){if(!elements.has(k))elements.set(k,node(k));return elements.get(k)},querySelectorAll(){return []},addEventListener(k,fn){documentHandlers[k]=fn},title:''};
  globalThis.location={hostname:'localhost',hash:'#dashboard'};
  globalThis.window={addEventListener(k,fn){windowHandlers[k]=fn}};
@@ -19,6 +19,12 @@ test('all seven workspace views plus dashboard render from seeded data',async()=
    const html=navigate(hash);assert.ok(html.includes(heading),heading);assert.ok(html.length>500);assert.ok(!html.includes('NaN'));
   }
   const overview=navigate('dashboard');
+  assert.doesNotMatch(elements.get('#nav').innerHTML,/Settings/);
+  await click('account');
+  assert.equal(elements.get('#profile-actions').hidden,false);
+  assert.match(elements.get('#profile-actions').innerHTML,/Settings/);
+  await click('account');
+  assert.equal(elements.get('#profile-actions').hidden,true);
   for(const heading of ['UPSC completion','CAT completion','UPSC remaining lectures','CAT remaining lectures','Overall study timer','358','190','11.4%','0.0%'])assert.ok(overview.includes(heading),heading);
   assert.equal((overview.match(/class="panel metric"/g)||[]).length,4);
   assert.ok(!overview.includes('UPSC target')&&!overview.includes('CAT target')&&!overview.includes('Today’s lecture plan'));
@@ -78,7 +84,7 @@ test('all seven workspace views plus dashboard render from seeded data',async()=
 test('logout remains available after a cloud 503',async t=>{
  const elements=new Map(),handlers={};
  globalThis.document={
-  querySelector(k){if(!elements.has(k))elements.set(k,{addEventListener(){}});return elements.get(k)},
+  querySelector(k){if(!elements.has(k))elements.set(k,{setAttribute(){},addEventListener(){}});return elements.get(k)},
   addEventListener(k,fn){handlers[k]=fn}
  };
  globalThis.window={addEventListener(){}};
@@ -91,7 +97,9 @@ test('logout remains available after a cloud 503',async t=>{
  });
  await import('../public/app.js?cloud-error');
  await new Promise(resolve=>setImmediate(resolve));
- assert.match(elements.get('#app').innerHTML,/data-action="logout"/);
+ assert.doesNotMatch(elements.get('#app').innerHTML,/data-action="logout"/);
+ assert.match(elements.get('#profile-actions').innerHTML,/data-action="logout"/);
+ assert.equal(elements.get('#account').hidden,false);
  await handlers.click({target:{closest:()=>({dataset:{action:'logout'}})}});
  assert.equal(requests[1].method,'POST');
  assert.deepEqual(JSON.parse(requests[1].body),{action:'logout'});
