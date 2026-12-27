@@ -51,6 +51,18 @@ function render(){
 }
 function weeklyChart(count=7){const t=dailyTotals(state),ds=Array.from({length:count},(_,i)=>addDays(today(),i-count+1));const max=Math.max(3600,...ds.map(d=>t[d]?.total||0));return '<div class="chart">'+ds.map(d=>{const v=t[d]||{UPSC:0,CAT:0,Other:0,total:0};return '<div class="chartcol"><small>'+hours(v.total)+'</small><div class="charttrack" title="'+esc(pretty(d)+' · '+hms(v.total))+'"><span style="height:'+v.UPSC/max*100+'%"></span><span class="cat" style="height:'+v.CAT/max*100+'%"></span><span class="other" style="height:'+v.Other/max*100+'%"></span></div><small>'+DAYS[weekday(d)]+'</small></div>'}).join('')+'</div><div class="legend"><span><i style="background:#96db72"></i>UPSC</span><span><i style="background:#429a63"></i>CAT</span><span><i style="background:#2b6543"></i>Other</span></div>'}
 function subjectBars(subjects){return subjects.map(s=>{const p=progress([s]);return '<div class="subjectrow"><span class="subjectname">'+esc(s.name)+'</span>'+bar(p.pct)+'<span class="number">'+p.done+'/'+p.total+'</span></div>'}).join('')||empty('No subjects yet.')}
+function recentSessions(category){
+ const items=state.sessions.filter(x=>x.category===category).reverse().slice(0,3);
+ if(!items.length)return '';
+ return '<div class="spacer"></div><div class="row"><strong>Recently added</strong>'+btn('View all','category-logs',category)+'</div>'+
+  items.map(x=>'<div class="row recent-session"><div>'+esc(x.label)+'<div class="muted small">'+pretty(x.date)+' · '+hms(x.seconds)+'</div></div>'+btn('Delete','session-delete',x.id)+'</div>').join('');
+}
+function startTimer(category,label){
+ mutate(s=>{
+  if(s.timer)throw new Error('Finish the active session first.');
+  s.timer={category,label:titleRequired(label),parts:[],runningSince:Date.now()};
+ });
+}
 function timerPanel(category=''){
  const t=scopedTimer(state.timer,category), blocked=Boolean(state.timer&&!t);
  const title=category?category+' timer':'Overall study timer';
@@ -58,7 +70,7 @@ function timerPanel(category=''){
  const total=category?totals[category]:totals.total;
  const description=blocked?'A different study session is active. Finish it in Overview first.':t?esc(t.category+' · '+t.label):category?'Start a '+category+' study session.':'Start a session for UPSC, CAT or other study.';
  const controls=blocked?btn('Open Overview','go-dashboard','', 'primary'):t?(t.runningSince?btn('Pause','pause',category):btn('Resume','resume',category,'primary'))+btn('Finish & log','finish',category,'primary')+btn('Discard','discard',category):btn('Start session','timer-open',category,'primary');
- return panel(title,'<p class="muted small">'+description+'</p><div class="timerface" data-timer="'+esc(category)+'" aria-label="Current session duration">'+hms(timerSeconds(t))+'</div><div class="timeractions">'+controls+'</div><div class="spacer"></div><div class="row"><div><div class="muted small">Logged today</div><strong class="timer-total">'+hms(total)+'</strong></div><div>'+btn('Add time manually','manual-category',category)+'</div></div>'+(!category?'<p class="muted small" style="margin-top:10px">UPSC '+hms(totals.UPSC)+' · CAT '+hms(totals.CAT)+' · Other '+hms(totals.Other)+'</p>':''));
+ return panel(title,'<p class="muted small">'+description+'</p><div class="timerface" data-timer="'+esc(category)+'" aria-label="Current session duration">'+hms(timerSeconds(t))+'</div><div class="timeractions">'+controls+'</div><div class="spacer"></div><div class="row"><div><div class="muted small">Logged today</div><strong class="timer-total">'+hms(total)+'</strong></div><div>'+btn('Add time manually','manual-category',category)+'</div></div>'+(!category?'<p class="muted small" style="margin-top:10px">UPSC '+hms(totals.UPSC)+' · CAT '+hms(totals.CAT)+' · Other '+hms(totals.Other)+'</p>':recentSessions(category)));
 }
 function taskList(tasks,full=false){return tasks.length?tasks.map(t=>'<div class="listitem"><input type="checkbox" data-change="task" data-id="'+t.id+'" '+(t.done?'checked':'')+' aria-label="Complete task"><div class="grow"><div class="'+(t.done?'done':'')+'">'+esc(t.title)+'</div><div class="small muted">'+esc(t.category)+' · '+pretty(t.date)+'</div></div>'+(full?btn('Edit','task-edit',t.id)+btn('Delete','task-delete',t.id):'')+'</div>').join(''):empty('No tasks for this view.')}
 function dashboard(){
@@ -142,8 +154,19 @@ document.addEventListener('click',async e=>{
  case 'upsc-target':modal('Edit UPSC target',field('GS syllabus deadline','target',state.settings.target,'date','required')+field('UPSC exam date (optional)','upscDate',state.settings.upscDate,'date'),d=>mutate(s=>{s.settings.target=d.target;s.settings.upscDate=d.upscDate}));break;
  case 'cat-target':modal('Edit CAT target',field('Percentile goal','percentile',state.settings.percentile,'number','min="0" max="100" step=".01" required')+field('Personal score goal','score',state.settings.score,'number','min="0" max="1000" required')+field('CAT exam date (optional)','catDate',state.settings.catDate,'date'),d=>mutate(s=>{s.settings.percentile=+d.percentile;s.settings.score=+d.score;s.settings.catDate=d.catDate}));break;
  case 'session-edit':sessionDialog(state.sessions.find(x=>x.id===id));break;
- case 'session-delete':if(confirm('Delete study session? This changes study totals and streaks.'))mutate(s=>s.sessions=s.sessions.filter(x=>x.id!==id));break;
- case 'timer-open':if(state.timer){location.hash='dashboard';break}modal('Start '+(id?id+' ':'')+'study session',(id?'<input type="hidden" name="category" value="'+esc(id)+'">':select('Category','category',['UPSC','CAT','Other'],'UPSC'))+field('Activity','label','Lecture / practice','text','required maxlength="300"'),d=>mutate(s=>{if(s.timer)throw new Error('Finish the active session first.');s.timer={category:id||d.category,label:titleRequired(d.label),parts:[],runningSince:Date.now()}}),'Start');break;
+ case 'category-logs':logFilter=id;location.hash='study-logs';break;
+ case 'session-delete':{
+  const entry=state.sessions.find(x=>x.id===id);
+  if(entry&&confirm(`Delete ${entry.category} · ${entry.label} (${pretty(entry.date)}, ${hms(entry.seconds)})? This updates your totals and streaks.`)){
+   mutate(s=>s.sessions.splice(s.sessions.indexOf(entry),1));
+  }
+  break
+ }
+ case 'timer-open':
+  if(state.timer){location.hash='dashboard';break}
+  if(id==='UPSC'||id==='CAT'){startTimer(id,'Study');break}
+  modal('Start study session',select('Category','category',['UPSC','CAT','Other'],'UPSC')+field('Activity','label','Lecture / practice','text','required maxlength="300"'),d=>startTimer(d.category,d.label),'Start');
+  break;
  case 'pause':if(scopedTimer(state.timer,id))mutate(s=>stopSegment(s.timer));break;
  case 'resume':if(scopedTimer(state.timer,id))mutate(s=>{if(!s.timer.runningSince)s.timer.runningSince=Date.now()});break;
  case 'finish':{if(!scopedTimer(state.timer,id))break;const seconds=timerSeconds(state.timer);if(seconds===0){toast('Study at least one second before saving.');break}if(seconds>86400&&!confirm('This session is over 24 hours. Are you sure the time is correct?'))break;mutate(s=>{const t=stopSegment(s.timer),total=t.parts.reduce((a,p)=>a+p.seconds,0);if(total>0)s.sessions.push({id:uid(),category:t.category,label:t.label,date:t.parts[0].date,seconds:total,parts:t.parts});s.timer=null});break}

@@ -28,13 +28,12 @@ test('all seven workspace views plus dashboard render from seeded data',async()=
   const cat=navigate('cat');
   assert.ok(cat.includes('CAT timer')&&cat.includes('CAT target')&&cat.includes('0 / 190 lectures'));
   assert.ok(!cat.includes('UPSC timer')&&!cat.includes('UPSC target'));
-  await click('timer-open','CAT');assert.ok(elements.get('#modalbody').innerHTML.includes('type="hidden" name="category" value="CAT"'));
-  submit({category:'UPSC',label:'Quant practice'}); // scoped action overrides the supplied form category
+  await click('timer-open','CAT');
   let state=JSON.parse(store.get('project2028.local.v1'));assert.equal(state.timer.category,'CAT');
   assert.ok(navigate('upsc').includes('A different study session is active'));
-  assert.ok(!navigate('upsc').includes('Quant practice'));
-  assert.ok(navigate('dashboard').includes('CAT · Quant practice'));
-  assert.ok(navigate('cat').includes('CAT · Quant practice'));
+  assert.ok(!navigate('upsc').includes('CAT · Study'));
+  assert.ok(navigate('dashboard').includes('CAT · Study'));
+  assert.ok(navigate('cat').includes('CAT · Study'));
   const started=state.timer.runningSince;
   Date.now=()=>started+30_000;
   await click('finish','CAT'); Date.now=oldNow;
@@ -44,6 +43,25 @@ test('all seven workspace views plus dashboard render from seeded data',async()=
   assert.ok(navigate('dashboard').includes('CAT 00:00:30'));
   assert.ok(navigate('cat').includes('00:00:30'));
   assert.ok(!navigate('upsc').includes('00:00:30'));
+  await click('timer-open','UPSC');
+  const read=()=>JSON.parse(store.get('project2028.local.v1'));
+  assert.equal(read().timer.category,'UPSC');
+  const start=read().timer.runningSince;
+  Date.now=()=>start+60000;
+  await click('finish','UPSC');Date.now=oldNow;
+  const [catEntry,upscEntry]=read().sessions;
+  assert.ok(navigate('upsc').includes(upscEntry.id));
+  assert.ok(!navigate('upsc').includes(catEntry.id));
+  const originalConfirm=globalThis.confirm;
+  try{
+   globalThis.confirm=()=>false;
+   await click('session-delete',upscEntry.id);
+   assert.equal(read().sessions.length,2);
+   globalThis.confirm=()=>true;
+   await click('session-delete',upscEntry.id);
+   assert.deepEqual(read().sessions,[catEntry]);
+   assert.ok(!navigate('upsc').includes('00:01:00'));
+  }finally{globalThis.confirm=originalConfirm}
   await click('upsc-target');submit({target:'2027-12-25',upscDate:''});
   state=JSON.parse(store.get('project2028.local.v1'));assert.equal(state.settings.target,'2027-12-25');assert.equal(state.settings.percentile,99.8);
   navigate('cat');await click('cat-target');submit({percentile:'99.9',score:'130',catDate:''});
