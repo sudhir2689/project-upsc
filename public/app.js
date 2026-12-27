@@ -61,7 +61,7 @@ function render(){
  }
  const s=streaks(state);$('#streak').textContent='◇ '+s.current+' day streak';
  const fns={dashboard,upsc,cat,calendar,'to-do':todo,analytics,'study-logs':logs,settings};
- $('#app').innerHTML=(fns[path()]||dashboard)();updateTimer();
+ $('#app').innerHTML=(fns[path()]||dashboard)();updateTimer();mountActivity();
 }
 function weeklyChart(count=7){const t=dailyTotals(state),ds=Array.from({length:count},(_,i)=>addDays(today(),i-count+1));const max=Math.max(3600,...ds.map(d=>t[d]?.total||0));return '<div class="chart">'+ds.map(d=>{const v=t[d]||{UPSC:0,CAT:0,Other:0,total:0};return '<div class="chartcol"><small>'+hours(v.total)+'</small><div class="charttrack" title="'+esc(pretty(d)+' · '+hms(v.total))+'"><span style="height:'+v.UPSC/max*100+'%"></span><span class="cat" style="height:'+v.CAT/max*100+'%"></span><span class="other" style="height:'+v.Other/max*100+'%"></span></div><small>'+DAYS[weekday(d)]+'</small></div>'}).join('')+'</div><div class="legend"><span><i style="background:#96db72"></i>UPSC</span><span><i style="background:#429a63"></i>CAT</span><span><i style="background:#2b6543"></i>Other</span></div>'}
 function subjectBars(subjects){return subjects.map(s=>{const p=progress([s]);return '<div class="subjectrow"><span class="subjectname">'+esc(s.name)+'</span>'+bar(p.pct)+'<span class="number">'+p.done+'/'+p.total+'</span></div>'}).join('')||empty('No subjects yet.')}
@@ -107,7 +107,57 @@ function upsc(){const p=progress(gs()),o=progress(state.subjects.filter(s=>s.gro
  return head('UPSC preparation','CSE 2028 · track GS and Sociology separately',btn('+ Subject','subject-new',group,'primary'))+'<div class="grid metrics">'+metric('GS completion',pct(p.pct),p.done+' completed')+metric('Remaining GS lectures',p.left,(p.left*state.settings.minutes/60)+' hours')+metric('Projected GS finish',f.complete?'Complete':f.end?pretty(f.end):'Unscheduled','Target '+pretty(state.settings.target))+metric('Sociology',o.total?pct(o.pct):'Not set',o.total?o.done+' / '+o.total+' items':'Add your optional course')+'</div><div class="grid columns"><div><div class="group-tabs"><button data-action="group" data-id="GS" class="'+(group==='GS'?'active':'')+'">General Studies</button><button data-action="group" data-id="Optional" class="'+(group==='Optional'?'active':'')+'">Sociology optional</button></div>'+state.subjects.filter(s=>s.group===group).map(subjectCard).join('')+'</div><div class="grid">'+timerPanel('UPSC')+upscTargets()+todayUpscPlan()+'</div></div>';
 }
 function cat(){const list=state.subjects.filter(s=>s.group==='CAT'),p=progress(list),m=[...state.mocks].sort((a,b)=>b.date.localeCompare(a.date));return head('CAT preparation','CAT 2027 · TIME coaching, weekdays '+(state.settings.coachingStart||'17:00')+'–'+(state.settings.coachingEnd||'20:00')+' (editable)',btn('+ Subject','subject-new','CAT','primary')+btn('+ Mock result','mock-new'))+'<div class="grid metrics">'+metric('CAT completion',pct(p.pct),p.done+' / '+p.total+' lectures')+metric('Remaining CAT lectures',p.left,p.total+' total lectures')+metric('CAT study time',hms(sumSessions(state,'CAT')),'Logged sessions')+metric('Mock tests',m.length,'Recorded results')+'</div><div class="grid columns"><div>'+list.map(subjectCard).join('')+'</div><div class="grid">'+timerPanel('CAT')+catTargets()+panel('Mock performance',m.length?'<div class="bigforecast">'+m[0].percentile+'%ile</div><div class="muted">Latest score: '+(m[0].quant+m[0].varc+m[0].dilr)+'</div><div class="spacer"></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Score</th><th>%ile</th><th></th></tr></thead><tbody>'+m.map(x=>'<tr><td>'+pretty(x.date)+'</td><td>'+(x.quant+x.varc+x.dilr)+'</td><td>'+x.percentile+'</td><td>'+btn('Edit','mock-edit',x.id)+btn('×','mock-delete',x.id)+'</td></tr>').join('')+'</tbody></table></div>':empty('Record your first mock test result.'),btn('+ Mock','mock-new'))+'</div></div>'}
-function heatmap(){const totals=dailyTotals(state),year=month.slice(0,4),start=year+'-01-01',first=addDays(start,-weekday(start));return '<div class="heat">'+Array.from({length:371},(_,i)=>{const d=addDays(first,i),h=(totals[d]?.total||0)/3600,lv=h===0?0:Math.min(5,Math.ceil(h/2));return '<button class="heatcell level'+lv+'" data-action="heat-date" data-id="'+d+'" title="'+pretty(d)+' · '+hms(totals[d]?.total||0)+'" aria-label="'+pretty(d)+' '+hours(totals[d]?.total||0)+'"></button>'}).join('')+'</div><div class="legend">Less '+[0,1,2,3,4,5].map(l=>'<i class="level'+l+'"></i>').join('')+' More</div>'}
+let heatObserver;
+function heatmap(){
+ return '<div class="activity"></div><div class="legend heat-key">Less '+[0,1,2,3,4,5].map(l=>'<i class="level'+l+'"></i>').join('')+' More</div>';
+}
+function mountActivity(){
+ heatObserver?.disconnect();
+ if(typeof ResizeObserver==='undefined')return;
+ const box=document.querySelector('.activity');
+ if(!box)return;
+ const totals=dailyTotals(state),year=month.slice(0,4),start=year+'-01-01',end=year+'-12-31';
+ const first=addDays(start,-weekday(start)),weeks=Math.floor(daysBetween(first,end)/7)+1;
+ const selectedWeek=Math.floor(daysBetween(first,selected)/7);
+ let anchor=selectedWeek,count=0,offset=0;
+ function draw(){
+  offset=Math.max(0,Math.min(weeks-count,anchor-Math.floor(count/2)));
+  const from=addDays(first,offset*7),to=addDays(from,count*7-1);
+  const arrow=(step,label,disabled)=>'<button class="outline" data-step="'+step+'" aria-label="'+label+'" '+(disabled?'disabled':'')+'>'+(step<0?'‹':'›')+'</button>';
+  let labels='',cells='',last=-4;
+  for(let i=0;i<count*7;i++){
+   const d=addDays(from,i),col=Math.floor(i/7);
+   if(d<start||d>end){cells+='<span></span>';continue}
+   if(d.endsWith('-01')&&col-last>=3&&col<count-1){
+    labels+='<span style="grid-column:'+(col+1)+' / span 2">'+pretty(d).split(' ')[1].slice(0,3)+'</span>';
+    last=col;
+   }
+   const seconds=totals[d]?.total||0,level=Math.min(5,Math.ceil(seconds/7200));
+   const label=pretty(d)+' · '+hms(seconds);
+   cells+='<button class="heatcell level'+level+'" data-action="heat-date" data-id="'+d+'" title="'+label+'" aria-label="'+label+'" '+(d===selected?'aria-pressed="true"':'')+'></button>';
+  }
+  box.style.setProperty('--weeks',count);
+  box.innerHTML='<div class="row heat-range">'+arrow(-1,'Earlier weeks',offset===0)+'<span aria-live="polite">'+pretty(from<start?start:from)+' – '+pretty(to>end?end:to)+'</span>'+arrow(1,'Later weeks',offset+count===weeks)+'</div><div class="heat-months">'+labels+'</div><div class="heat">'+cells+'</div>';
+ }
+ box.addEventListener('click',e=>{
+  const step=Number(e.target.dataset.step);
+  if(!step)return;
+  anchor=offset+step*count+Math.floor(count/2);
+  draw();
+  (box.querySelector('button[data-step="'+step+'"]:enabled')||box.querySelector('button[data-step]:enabled'))?.focus({preventScroll:true});
+ });
+ heatObserver=new ResizeObserver(([entry])=>{
+  const width=entry.contentRect.width;
+  // Roomier touch targets on phones, denser weeks on larger screens.
+  const pitch=Math.max(21,82-width/10);
+  const next=Math.min(weeks,Math.max(4,Math.floor(width/pitch)));
+  if(count!==next){
+   if(count===weeks)anchor=selectedWeek;
+   count=next;draw();
+  }
+ });
+ heatObserver.observe(box);
+}
 function calendar(){const totals=dailyTotals(state),first=month+'-01',offset=weekday(first),count=new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate(),s=streaks(state),d=totals[selected]||{total:0,UPSC:0,CAT:0};const items=state.sessions.filter(x=>x.parts?x.parts.some(p=>p.date===selected):x.date===selected);return head('Study calendar','Daily study time, consistency and completed activities',btn('Log time','manual',selected,'primary'))+'<div class="grid metrics">'+metric('Current streak',s.current+' days','Minimum '+state.settings.streakMinutes+' minutes/day')+metric('Longest streak',s.longest+' days','Across logged history')+metric('Active days',Object.values(totals).filter(x=>x.total>0).length,'All logged study days')+metric('Selected date',hms(d.total),pretty(selected))+'</div><div class="grid columns">'+panel(new Date(first+'T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric'}),'<div class="calendar">'+DAYS.map(x=>'<div class="daylabel">'+x+'</div>').join('')+Array.from({length:offset},()=>'<div class="day blank"></div>').join('')+Array.from({length:count},(_,i)=>{const key=month+'-'+String(i+1).padStart(2,'0'),sec=totals[key]?.total||0;return '<button data-action="select-date" data-id="'+key+'" class="day '+(key===today()?'today ':'')+(key===selected?'selected ':'')+(sec?'level'+Math.min(5,Math.ceil(sec/7200)):'')+'"><span class="daydate">'+(i+1)+'</span><span class="daytime">'+(sec?hours(sec):'—')+'</span></button>'}).join('')+'</div>',btn('‹','prev-month')+btn('Today','today-month')+btn('›','next-month'))+panel(pretty(selected),'<div class="bigforecast">'+hms(d.total)+'</div><p class="muted">UPSC '+hms(d.UPSC)+' · CAT '+hms(d.CAT)+'</p><div class="spacer"></div>'+bar(d.total/(state.settings.dailyHours*3600)*100)+'<div class="small muted">'+Math.round(d.total/(state.settings.dailyHours*3600)*100)+'% of '+state.settings.dailyHours+'h daily goal</div><div class="spacer"></div>'+ (items.length?items.map(x=>'<div class="listitem"><div class="grow">'+esc(x.label)+'<div class="muted small">'+esc(x.category)+'</div></div><b>'+hms(x.parts?x.parts.filter(p=>p.date===selected).reduce((a,p)=>a+p.seconds,0):x.seconds)+'</b></div>').join(''):empty('No recorded study on this date.'))+'<div class="spacer"></div>'+taskList(state.tasks.filter(x=>x.date===selected)),btn('Log time','manual',selected))+'</div><div class="spacer"></div>'+panel('Yearly activity · '+month.slice(0,4),heatmap())}
 function todo(){const tasks=state.tasks.filter(t=>filter==='All'||filter==='Today'&&t.date===today()||filter==='Upcoming'&&t.date>today()&&!t.done||filter==='Overdue'&&t.date<today()&&!t.done||filter==='Completed'&&t.done).sort((a,b)=>a.done-b.done||a.date.localeCompare(b.date));return head('Your tasks','Organise preparation, coaching assignments and daily targets.',btn('+ New task','task-new','','primary'))+'<div class="group-tabs">'+['All','Today','Upcoming','Overdue','Completed'].map(x=>'<button class="'+(filter===x?'active':'')+'" data-action="filter" data-id="'+x+'">'+x+'</button>').join('')+'</div>'+panel('Tasks · '+tasks.length,taskList(tasks,true))}
 function logs(){const items=state.sessions.filter(s=>logFilter==='All'||s.category===logFilter).sort((a,b)=>b.date.localeCompare(a.date));return head('Study logs','Actual study sessions, recorded to the second.',btn('+ Manual log','manual','','primary')+btn('Export CSV','csv'))+'<div class="grid metrics">'+metric('All study',hms(sumSessions(state)),'Lifetime')+metric('UPSC',hms(sumSessions(state,'UPSC')),'Lifetime')+metric('CAT',hms(sumSessions(state,'CAT')),'Lifetime')+metric('Other',hms(sumSessions(state,'Other')),'Lifetime')+'</div><div class="group-tabs">'+['All','UPSC','CAT','Other'].map(x=>'<button data-action="log-filter" data-id="'+x+'" class="'+(logFilter===x?'active':'')+'">'+x+'</button>').join('')+'</div>'+panel('Recorded sessions',items.length?'<div class="tablewrap"><table><thead><tr><th>Date</th><th>Category</th><th>Activity</th><th>Duration</th><th>Actions</th></tr></thead><tbody>'+items.map(x=>'<tr><td>'+pretty(x.date)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.label)+'</td><td>'+hms(x.seconds)+'</td><td>'+btn('Edit','session-edit',x.id)+btn('Delete','session-delete',x.id)+'</td></tr>').join('')+'</tbody></table></div>':empty('No study sessions yet. Start a timer or log time manually.'))}
