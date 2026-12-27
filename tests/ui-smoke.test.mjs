@@ -56,3 +56,26 @@ test('all seven workspace views plus dashboard render from seeded data',async()=
   const updated=navigate('dashboard');assert.ok(updated.includes('189')&&updated.includes('358'));
  } finally {globalThis.setInterval=old;globalThis.FormData=oldFormData;Date.now=oldNow}
 });
+
+test('logout remains available after a cloud 503',async t=>{
+ const elements=new Map(),handlers={};
+ globalThis.document={
+  querySelector(k){if(!elements.has(k))elements.set(k,{addEventListener(){}});return elements.get(k)},
+  addEventListener(k,fn){handlers[k]=fn}
+ };
+ globalThis.window={addEventListener(){}};
+ globalThis.location={hostname:'example.org',hash:'',reload:t.mock.fn()};
+ t.mock.method(globalThis,'setInterval',()=>0);
+ const requests=[];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  requests.push(options);
+  return {ok:options.method==='POST',status:options.method==='POST'?200:503,json:async()=>({})};
+ });
+ await import('../public/app.js?cloud-error');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(elements.get('#app').innerHTML,/data-action="logout"/);
+ await handlers.click({target:{closest:()=>({dataset:{action:'logout'}})}});
+ assert.equal(requests[1].method,'POST');
+ assert.deepEqual(JSON.parse(requests[1].body),{action:'logout'});
+ assert.equal(location.reload.mock.callCount(),1);
+});
