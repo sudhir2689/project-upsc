@@ -30,6 +30,7 @@ export function seed(){
 }
 export function capacity(s,d){
  const o=s.overrides.find(x=>x.date===d);if(o)return o.slots;
+ if(s.weeklyFrom&&d>=s.weeklyFrom)return s.base[weekday(d)];
  const phase=[...s.phases].reverse().find(x=>x.start<=d&&x.end>=d);
  return (phase?.slots||s.base)[weekday(d)]||0;
 }
@@ -84,7 +85,7 @@ export function validateState(s){
  for(const x of s.sessions){id(x.id);if(!cat(x.category)||!day(x.date)||!num(x.seconds,1,604800)||!str(x.label,300)|| (x.parts!==undefined&&(!arr(x.parts,100)||!x.parts.every(part)||x.parts.reduce((a,p)=>a+p.seconds,0)!==x.seconds)))fail()}
  for(const x of s.tasks){id(x.id);if(!str(x.title,300)||!x.title||!cat(x.category)||!day(x.date)||typeof x.done!=='boolean')fail()}
  for(const x of s.mocks){id(x.id);if(!str(x.name)||!day(x.date)||!['quant','varc','dilr'].every(k=>typeof x[k]==='number'&&Number.isFinite(x[k])&&Math.abs(x[k])<=1000)||typeof x.percentile!=='number'||x.percentile<0||x.percentile>100)fail()}
- const q=s.settings;if(!day(q.start)||!day(q.target)||!num(q.minutes,1,1440)||!num(q.streakMinutes,1,1440)||!num(q.dailyHours,1,24)||!slots(q.base)||!arr(q.phases,100)||!arr(q.overrides,1000)||!(q.catDate===''||day(q.catDate))||!(q.upscDate===''||day(q.upscDate))||typeof q.percentile!=='number'||q.percentile<0||q.percentile>100||!num(q.score,0,1000))fail();
+ const q=s.settings;if((q.weeklyFrom!==undefined&&!day(q.weeklyFrom))||!day(q.start)||!day(q.target)||!num(q.minutes,1,1440)||!num(q.streakMinutes,1,1440)||!num(q.dailyHours,1,24)||!slots(q.base)||!arr(q.phases,100)||!arr(q.overrides,1000)||!(q.catDate===''||day(q.catDate))||!(q.upscDate===''||day(q.upscDate))||typeof q.percentile!=='number'||q.percentile<0||q.percentile>100||!num(q.score,0,1000))fail();
  for(const k of ['wake','sleep','coachingStart','coachingEnd'])if(q[k]!==undefined&&!(typeof q[k]==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(q[k])))fail();
  for(const p of q.phases){id(p.id);if(!day(p.start)||!day(p.end)||p.end<p.start||!slots(p.slots))fail()}
  for(const p of q.overrides){if(!day(p.date)||!num(p.slots,0,10))fail()}

@@ -39,3 +39,15 @@ test('scope filters timer without creating duplicate session state',()=>{
  assert.equal(scopedTimer(t,'UPSC'),t);assert.equal(scopedTimer(t,''),t);assert.equal(scopedTimer(t,'CAT'),null);
  assert.equal(scopedTimer({...t,category:'CAT'},'UPSC'),null);
 });
+test('weekly plan pauses phases from its start and keeps holidays',()=>{
+ const s=simple(4),q=s.settings;
+ q.phases=[{id:uid(),start:'2027-01-01',end:'2027-12-31',slots:Array(7).fill(1)}];
+ q.base=Array(7).fill(4);
+ q.weeklyFrom='2027-01-02';
+ q.overrides=[{date:'2027-01-02',slots:0}];
+ validateState(s);
+ assert.equal(capacity(q,'2027-01-01'),1);
+ assert.equal(forecast(s,'2027-01-02').end,'2027-01-03');
+ delete q.weeklyFrom;
+ assert.equal(forecast(s,'2027-01-02').end,'2027-01-06');
+});

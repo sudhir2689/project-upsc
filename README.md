@@ -85,10 +85,10 @@ Do not commit `.env`; it is ignored. The included `.env.example` contains placeh
 2. The included `netlify.toml` declares `public` as the publish directory and `netlify/functions` as the function directory. No frontend build command is needed. Netlify still needs to install the package dependency (Mongoose); direct drag-and-drop of only `public` is not sufficient for cloud mode.
 3. Add three environment variables in the Netlify project settings. Make them available to the Functions/runtime scope and mark them as sensitive if the UI offers that option:
    - `MONGODB_URI` — the Atlas connection URI
-   - `APP_PASSWORD` — a unique random password at least 24 characters long
+   - `APP_PASSWORD` — a unique random password of at least 8 characters (longer recommended)
    - `SESSION_SECRET` — a different random secret at least 32 characters long
 4. To generate random secrets locally on your Mac, run `openssl rand -hex 32` twice, and use separate outputs. Keep them in your password manager. Never put secrets in client JS or netlify.toml.
-5. Deploy/redeploy. Open the resulting HTTPS Netlify address. Sign in with APP_PASSWORD. The app initializes with your real historical lecture counts.
+5. Deploy/redeploy. Open the resulting HTTPS Netlify address. Sign in with APP_PASSWORD. A signed cookie keeps this browser signed in for 90 days from login unless you log out, clear cookies, or change APP_PASSWORD or SESSION_SECRET. The app initializes with your real historical lecture counts.
 6. Verify cloud storage: mark one lecture complete, log a study session, confirm the status says synced, reload in a different browser, sign in and verify identical data. Undo the test record if it was not real study.
 7. If you used the local preview for real tracking, export JSON from the preview, sign into the hosted app, and import the backup **after verifying the fresh cloud state**.
 

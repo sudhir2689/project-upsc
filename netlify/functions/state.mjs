@@ -2,13 +2,15 @@ import mongoose from 'mongoose';
 import {createHmac,createHash,timingSafeEqual} from 'node:crypto';
 import {seed,validateState} from '../../public/core.js';
 const KEY='owner';
+const SESSION_SECONDS=90*86400;
+const MIN_PASSWORD_LENGTH=8;
 const schema=new mongoose.Schema({_id:String,revision:{type:Number,required:true},state:{type:mongoose.Schema.Types.Mixed,required:true}},{timestamps:true,minimize:false});
 const Workspace=mongoose.models.Workspace||mongoose.model('Workspace',schema);
 const response=(statusCode,data,extra={})=>({statusCode,headers:{'Content-Type':'application/json','Cache-Control':'no-store',...extra},body:JSON.stringify(data)});
 const equal=(a,b)=>timingSafeEqual(createHash('sha256').update(String(a)).digest(),createHash('sha256').update(String(b)).digest());
 const sign=exp=>createHmac('sha256',process.env.SESSION_SECRET).update(String(exp)+':'+createHash('sha256').update(process.env.APP_PASSWORD).digest('hex')).digest('hex');
 const secureCookie=(token,max)=>'p28_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+max;
-const authenticated=e=>{const match=(e.headers.cookie||'').match(/(?:^|;\s*)p28_session=([^;]+)/);if(!match)return false;const [exp,sig]=match[1].split('.');return Number(exp)>Date.now()&&Number(exp)<Date.now()+8*86400000&&equal(sig,sign(exp))};
+const authenticated=e=>{const match=(e.headers.cookie||'').match(/(?:^|;\s*)p28_session=([^;]+)/);if(!match)return false;const [exp,sig]=match[1].split('.');return Number(exp)>Date.now()&&Number(exp)<=Date.now()+SESSION_SECONDS*1000&&equal(sig,sign(exp))};
 let connection;
 async function connect(){if(mongoose.connection.readyState===1)return;connection??=mongoose.connect(process.env.MONGODB_URI,{serverSelectionTimeoutMS:8000,maxPoolSize:5}).catch(e=>{connection=null;throw e});await connection}
 export async function handler(event){
@@ -16,10 +18,10 @@ export async function handler(event){
    MONGODB_URI: Boolean(process.env.MONGODB_URI),
    APP_PASSWORD: Boolean(process.env.APP_PASSWORD),
    SESSION_SECRET: Boolean(process.env.SESSION_SECRET),
-   passwordValid: (process.env.APP_PASSWORD?.length || 0) >= 24,
+   passwordValid: (process.env.APP_PASSWORD?.length || 0) >= MIN_PASSWORD_LENGTH,
    secretValid: (process.env.SESSION_SECRET?.length || 0) >= 32
  });
- if(!process.env.MONGODB_URI||!process.env.APP_PASSWORD||process.env.APP_PASSWORD.length<24||!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)return response(503,{error:'Cloud credentials have not been configured securely'});
+ if(!process.env.MONGODB_URI||!process.env.APP_PASSWORD||process.env.APP_PASSWORD.length<MIN_PASSWORD_LENGTH||!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)return response(503,{error:'Cloud credentials have not been configured securely'});
  const method=event.httpMethod;
  if(!['GET','POST','PUT'].includes(method))return response(405,{error:'Method not allowed'});
  if(method!=='GET'){
@@ -29,7 +31,7 @@ export async function handler(event){
  }
  let body;try{if((event.body?.length||0)>4*1024*1024)return response(413,{error:'Workspace exceeds size limit'});body=event.body?JSON.parse(event.body):{}}catch{return response(400,{error:'Invalid JSON'})}
  if(method==='POST'){
-  if(body.action==='login'){if(!equal(body.password||'',process.env.APP_PASSWORD)){await new Promise(r=>setTimeout(r,600));return response(401,{error:'Invalid password'})}const exp=Date.now()+7*86400000;return response(200,{ok:true},{'Set-Cookie':secureCookie(exp+'.'+sign(exp),604800)})}
+  if(body.action==='login'){if(!equal(body.password||'',process.env.APP_PASSWORD)){await new Promise(r=>setTimeout(r,600));return response(401,{error:'Invalid password'})}const exp=Date.now()+SESSION_SECONDS*1000;return response(200,{ok:true},{'Set-Cookie':secureCookie(exp+'.'+sign(exp),SESSION_SECONDS)})}
   if(body.action==='logout')return response(200,{ok:true},{'Set-Cookie':secureCookie('',0)});
   return response(400,{error:'Unknown action'});
  }

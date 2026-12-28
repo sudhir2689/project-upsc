@@ -18,6 +18,21 @@ test('all seven workspace views plus dashboard render from seeded data',async()=
   for(const [hash,heading] of [['dashboard','Your study workspace'],['upsc','UPSC preparation'],['cat','CAT preparation'],['calendar','Study calendar'],['to-do','Your tasks'],['analytics','Analytics'],['study-logs','Study logs'],['settings','Planning &amp; settings']]){
    const html=navigate(hash);assert.ok(html.includes(heading),heading);assert.ok(html.length>500);assert.ok(!html.includes('NaN'));
   }
+  const slots=Object.fromEntries(Array.from({length:7},(_,i)=>['s'+i,'2']));
+  const form={id:'baseform',checkValidity:()=>true};
+  globalThis.FormData=class extends Map{constructor(){super(Object.entries(slots))}};
+  documentHandlers.input({target:{form}});
+  const preview=elements.get('#gsforecast').textContent;
+  assert.match(preview,/ \(unsaved\)$/);
+  await documentHandlers.submit({target:form,preventDefault(){}});
+  globalThis.FormData=oldFormData;
+  assert.ok(navigate('settings').includes('aria-live="polite">'+preview.split(' (')[0]+'</div>'));
+  assert.match(elements.get('#app').innerHTML,/Date ranges paused/);
+  await click('whatif');
+  submit(slots);
+  assert.equal(elements.get('#whatifresult').textContent,'Projected finish: '+preview.split(' (')[0]);
+  await click('resume-phases');
+  assert.doesNotMatch(navigate('settings'),/Date ranges paused/);
   const overview=navigate('dashboard');
   assert.doesNotMatch(elements.get('#nav').innerHTML,/Overview|Settings/);
   await click('account');
