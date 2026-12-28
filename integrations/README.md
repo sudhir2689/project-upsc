@@ -1,6 +1,6 @@
 # Connect the Dwarka TIME timetable
 
-Leave both Netlify variables unset until step 5. The existing manual schedule works on its own. No AI or browser automation is involved.
+Leave both Netlify variables unset until step 4. The existing manual schedule works on its own. No AI or browser automation is involved.
 
 ## 1. Create a dedicated inbox
 
@@ -20,36 +20,26 @@ Open search options → Create filter → Forward it to → choose the new addre
 
 See [Gmail forwarding](https://support.google.com/mail/answer/10957?hl=en) and [Gmail filters](https://support.google.com/mail/answer/6579?hl=en).
 
-## 3. Bring over older emails once
-
-The filter only forwards new arrivals. Search with the same query. For each old timetable open the individual message, click Forward, and choose Edit subject from the arrow beside the recipient. Address it to the dedicated inbox. Use this exact subject, changing the final date to the **original email date** in IST, not the class date.
-
-```text
-DW-Schedule CAT 27 BATCH-WEEKDAY | 2026-12-26
-```
-
-Keep the forwarded sender line and HTML table intact. Use normal rich-text forwarding, one message at a time. Do not forward as an attachment. Send from the exact primary address in step 4. This dated subject lets the parser infer the class year even for older emails and December–January schedules.
-
-## 4. Install the reader in the dedicated account
+## 3. Install the reader in the dedicated account
 
 1. In the dedicated Chrome profile open [Apps Script](https://script.google.com/home) → New project. Replace Code.gs with the full contents of [TimeSchedule.gs](TimeSchedule.gs).
 2. In Project Settings enable showing the appsscript.json manifest. In Editor replace that file with [appsscript.json](appsscript.json) and save. This enables the [advanced Gmail service](https://developers.google.com/apps-script/advanced/gmail). If using a custom Cloud project, also enable Gmail API there.
 3. On your Mac run `openssl rand -hex 32` in Terminal. Store the result privately. Use a fresh value, separate from your login and session secret.
-4. Under Project Settings → Script properties add `PRIMARY_EMAIL` with your original Gmail address and `TIME_SYNC_TOKEN` with the generated value. Keep the project private. Never put the token in the source, URL or chat.
-5. Select **syncTime** in the editor and click Run. Check that the account requesting permission is the dedicated one. Authorize read-only Gmail access. Look for Imported rows in the execution log. A repeat run with zero new rows is normal. A skipped row means the table or date needs checking.
+4. Under Project Settings → Script properties add only `TIME_SYNC_TOKEN` with the generated value. Keep the project private. Never put the token in the source, URL or chat.
+5. Select **syncTime** in the editor and click Run. Check that the account requesting permission is the dedicated one. Authorize read-only Gmail access. The first run records TIME_START_MS and skips all existing emails. Only messages received after this run qualify. Do not forward old emails. A repeat run with zero new rows is normal. A skipped row means the table or date needs checking.
 6. In [Triggers](https://developers.google.com/apps-script/guides/triggers/installable) → Add trigger, select syncTime → Time-driven → Minutes timer → Every 30 minutes. Save.
 7. Deploy → New deployment → [Web app](https://developers.google.com/apps-script/guides/web). Execute as Me (dedicated account), access Anyone. Deploy and copy the web app URL ending in /exec. Anonymous access lets Netlify call the endpoint without a Google login. The POST handler checks the secret before returning cached date, topic and start minute. It cannot trigger a mailbox search. Opening the URL in a browser sends GET and is not a valid test. If Anyone is unavailable, leave the integration disabled.
 
-## 5. Enable on Netlify
+## 4. Enable on Netlify
 
 Under the studyupsc project → Project configuration → Environment variables, add both values for production Functions.
 
 | Name | Value |
 | --- | --- |
 | TIME_SCRIPT_URL | The Google web app URL beginning https://script.google.com/macros/s/ and ending /exec |
-| TIME_SYNC_TOKEN | The same random value as step 4, marked secret |
+| TIME_SYNC_TOKEN | The same random value as step 3, marked secret |
 
-Redeploy the site and reload it. Keep the app's existing login settings. The local preview bypasses cloud functions. On the live site, open Calendar → 30 December 2026. With the example email imported, expect **OMET Question Types, 17:00–20:15 IST**. A dot marks class dates. CAT lists the next eight classes. Refresh fetches cached rows. For an immediate mail check run syncTime in Apps Script first.
+Redeploy the site and reload it. Keep the app's existing login settings. The local preview bypasses cloud functions. The timetable stays empty until the next matching email arrives and syncTime runs. Open Calendar and select the class date. For example, a 5:15 PM class reserves **17:00–20:15 IST**. A dot marks class dates. CAT lists the next eight classes. Refresh fetches cached rows. For an immediate mail check run syncTime in Apps Script first.
 
 ## Maintenance
 

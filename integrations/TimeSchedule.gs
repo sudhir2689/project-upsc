@@ -42,39 +42,39 @@ function htmlBody(part) {
   return (part.parts||[]).map(htmlBody).join('');
 }
 
-function sourceDate(headers, primary, timestamp) {
+function sourceDate(headers, timestamp) {
   const get = name => (headers.find(h=>h.name.toLowerCase()===name)||{}).value || '';
   const from = get('from').trim().replace(/^.*<([^<>]+)>$/,'$1').toLowerCase();
   const title = get('subject').trim();
   if (from===sender && title===subject)
     return Utilities.formatDate(new Date(timestamp),'Asia/Kolkata','yyyy-MM-dd');
-  if (from===primary && title.startsWith(subject+' | ')) {
-    const date = title.slice(subject.length+3);
-    if (/^\d{4}-\d\d-\d\d$/.test(date)) return date;
-  }
   return null;
 }
 
 function syncTime() {
   const props = PropertiesService.getScriptProperties();
-  const primary = (props.getProperty('PRIMARY_EMAIL')||'').trim().toLowerCase();
-  const token = props.getProperty('TIME_SYNC_TOKEN')||'';
-  if (!/^[\w.+-]+@[\w.-]+$/.test(primary) || token.length<32) throw Error('Set both script properties');
-  const q = '{from:'+sender+' from:'+primary+'} subject:"'+subject+'"';
+  if ((props.getProperty('TIME_SYNC_TOKEN')||'').length<32) throw Error('Set TIME_SYNC_TOKEN');
+  const start = Number(props.getProperty('TIME_START_MS'));
+  if (!start) {
+    props.setProperty('TIME_START_MS',String(Date.now()));
+    console.log('Ready for new TIME emails. Existing messages skipped.');
+    return;
+  }
+  const firstDay = Utilities.formatDate(new Date(start),'Asia/Kolkata','yyyy-MM-dd');
+  const q = 'after:'+Math.floor(start/1000)+' from:'+sender+' subject:"'+subject+'"';
   let pageToken, imported=0, failed=0;
   do {
     const page = Gmail.Users.Messages.list('me',{q,maxResults:100,pageToken});
     for (const {id} of page.messages||[]) {
       if (props.getProperty('done_'+id)) continue;
       const meta = Gmail.Users.Messages.get('me',id,{format:'metadata',metadataHeaders:['From','Subject']});
-      const sent = sourceDate(meta.payload.headers,primary,Number(meta.internalDate));
+      if (!(Number(meta.internalDate)>start)) continue;
+      const sent = sourceDate(meta.payload.headers,Number(meta.internalDate));
       if (!sent) continue;
       const html = htmlBody(Gmail.Users.Messages.get('me',id,{format:'full'}).payload);
       let classes;
       try {
-        if (meta.payload.headers.some(h=>h.name.toLowerCase()==='subject' && h.value.includes(' | ')) &&
-            !html.toLowerCase().includes(sender)) throw Error('Missing original sender');
-        classes = parseClasses(html,sent);
+        classes = parseClasses(html,sent).filter(c=>c.date>=firstDay);
       } catch (e) {console.warn(id+' '+e.message); failed++;continue}
       const record = JSON.stringify({sent,received:Number(meta.internalDate),classes});
       props.setProperty('done_'+id,record);
@@ -92,9 +92,11 @@ function doPost(e) {
   const token = props.getProperty('TIME_SYNC_TOKEN');
   if (!token || token.length<32 || e.postData.contents!==token)
     return ContentService.createTextOutput('Denied');
+  const start = Number(props.getProperty('TIME_START_MS'));
   const rows = new Map();
   Object.entries(props.getProperties()).filter(([key])=>key.startsWith('done_'))
     .map(([,value])=>JSON.parse(value))
+    .filter(record=>start && record.received>start)
     .sort((a,b)=>a.sent.localeCompare(b.sent)||a.received-b.received)
     .forEach(record=>{
       for (const c of record.classes) rows.set(c.date+'|'+c.topic.toLowerCase(),c);
