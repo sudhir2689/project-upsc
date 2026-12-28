@@ -6,3 +6,11 @@ node_modules/
 .DS_Store
 *.backup.json
 ₹
+# Local tests and reports
+tests/
+test/
+__tests__/
+*.test.*
+*.spec.*
+coverage/
+test-results/
