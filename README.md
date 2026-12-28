@@ -81,14 +81,14 @@ Do not commit `.env`; it is ignored. The included `.env.example` contains placeh
 
 ### 3. Connect to Netlify
 
-1. Go to https://app.netlify.com/ and import the private GitHub repository.
-2. The included `netlify.toml` declares `public` as the publish directory and `netlify/functions` as the function directory. No frontend build command is needed. Netlify still needs to install the package dependency (Mongoose); direct drag-and-drop of only `public` is not sufficient for cloud mode.
+1. Deploy from the original local workspace containing the private `netlify/` folder. Keep a separate private backup of that folder. GitHub alone cannot restore the cloud backend.
+2. Link the local workspace to the correct Netlify project. The build configuration skips Git deployments missing the backend.
 3. Add three environment variables in the Netlify project settings. Make them available to the Functions/runtime scope and mark them as sensitive if the UI offers that option:
    - `MONGODB_URI` — the Atlas connection URI
    - `APP_PASSWORD` — a unique random password of at least 8 characters (longer recommended)
    - `SESSION_SECRET` — a different random secret at least 32 characters long
 4. To generate random secrets locally on your Mac, run `openssl rand -hex 32` twice, and use separate outputs. Keep them in your password manager. Never put secrets in client JS or netlify.toml.
-5. Deploy/redeploy. Open the resulting HTTPS Netlify address. Sign in with APP_PASSWORD. A signed cookie keeps this browser signed in for 90 days from login unless you log out, clear cookies, or change APP_PASSWORD or SESSION_SECRET. The app initializes with your real historical lecture counts.
+5. From the linked local workspace run `netlify deploy --build --prod`. Open the resulting HTTPS Netlify address. Sign in with APP_PASSWORD. A signed cookie keeps this browser signed in for 90 days from login unless you log out, clear cookies, or change APP_PASSWORD or SESSION_SECRET. The app initializes with your real historical lecture counts.
 6. Verify cloud storage: mark one lecture complete, log a study session, confirm the status says synced, reload in a different browser, sign in and verify identical data. Undo the test record if it was not real study.
 7. If you used the local preview for real tracking, export JSON from the preview, sign into the hosted app, and import the backup **after verifying the fresh cloud state**.
 
@@ -130,8 +130,8 @@ Official references:
 
 ## Next development session
 
-Open the folder in VS Code. Share the file you want to change or connect the private repo to your coding assistant. Work in a feature branch, run tests, and push only when satisfied. Netlify automatically builds from the connected production branch. Never share your cloud secrets in a prompt.
+Open the folder in VS Code. Share the file you want to change or connect the private repo to your coding assistant. Work in a feature branch, run tests, and push only when satisfied. Deploy separately from the complete local workspace. Never share your cloud secrets in a prompt.
 
 ## Optional TIME schedule
 
-Follow the [dedicated Gmail setup guide](integrations/README.md) to import Dwarka CAT classroom times. Leave the integration unconfigured to retain manual scheduling.
+Follow the local guide in `integrations/README.md` to import Dwarka CAT classroom times. Leave the integration unconfigured to retain manual scheduling.

@@ -14,3 +14,7 @@ __tests__/
 *.spec.*
 coverage/
 test-results/
+
+# Local integration and Netlify files
+/integrations/
+/netlify/
