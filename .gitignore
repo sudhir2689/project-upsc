@@ -5,7 +5,7 @@ node_modules/
 .netlify/
 .DS_Store
 *.backup.json
-₹
+
 # Local tests and reports
 tests/
 test/
@@ -15,6 +15,6 @@ __tests__/
 coverage/
 test-results/
 
-# Local integration and Netlify files
-/integrations/
-/netlify/
+# Local documentation
+[Rr][Ee][Aa][Dd][Mm][Ee]
+[Rr][Ee][Aa][Dd][Mm][Ee].*

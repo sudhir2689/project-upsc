@@ -1,7 +1,4 @@
 [build]
-  # Skip Git builds without the private backend. Guard manual builds too.
-  ignore = "test ! -f netlify/functions/state.mjs || test ! -f netlify/time.mjs"
-  command = "test -f netlify/functions/state.mjs && test -f netlify/time.mjs"
   publish = "public"
   functions = "netlify/functions"
 [build.environment]
