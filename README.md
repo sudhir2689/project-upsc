@@ -131,3 +131,7 @@ Official references:
 ## Next development session
 
 Open the folder in VS Code. Share the file you want to change or connect the private repo to your coding assistant. Work in a feature branch, run tests, and push only when satisfied. Netlify automatically builds from the connected production branch. Never share your cloud secrets in a prompt.
+
+## Optional TIME schedule
+
+Follow the [dedicated Gmail setup guide](integrations/README.md) to import Dwarka CAT classroom times. Leave the integration unconfigured to retain manual scheduling.

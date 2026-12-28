@@ -120,3 +120,32 @@ test('logout remains available after a cloud 503',async t=>{
  assert.deepEqual(JSON.parse(requests[1].body),{action:'logout'});
  assert.equal(location.reload.mock.callCount(),1);
 });
+
+test('optional TIME calendar survives failed refresh and escapes topics',async t=>{
+ const {seed,dateKey}=await import('../public/core.js');
+ const elements=new Map(),handlers={};
+ globalThis.document={
+  querySelector(k){if(!elements.has(k))elements.set(k,{setAttribute(){},addEventListener(){}});return elements.get(k)},
+  querySelectorAll(){return []},addEventListener(k,fn){handlers[k]=fn}
+ };
+ globalThis.window={addEventListener(){}};
+ globalThis.localStorage={getItem:()=>null};
+ globalThis.location={hostname:'example.org',hash:'#calendar'};
+ t.mock.method(globalThis,'setInterval',()=>0);
+ let fail=false;
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  if(fail)throw Error('Offline');
+  return {ok:true,json:async()=>options.method==='GET'?{state:seed(),revision:1,timeEnabled:true}:
+   {classes:[{date:dateKey(),topic:'OMET <Test>',minute:1035}]}};
+ });
+ await import('../public/app.js?time');
+ await new Promise(resolve=>setImmediate(resolve));
+ const app=elements.get('#app');
+ assert.match(app.innerHTML,/OMET &lt;Test&gt;/);
+ assert.match(app.innerHTML,/17:00 – 20:15/);
+ assert.match(app.innerHTML,/aria-label="TIME coaching"/);
+ fail=true;
+ await handlers.click({target:{closest:()=>({dataset:{action:'time-refresh'}})}});
+ assert.match(app.innerHTML,/Refresh failed/);
+ assert.match(app.innerHTML,/17:00 – 20:15/);
+});

@@ -1,3 +1,4 @@
+import {timeEnabled,readClasses} from '../time.mjs';
 import mongoose from 'mongoose';
 import {createHmac,createHash,timingSafeEqual} from 'node:crypto';
 import {seed,validateState} from '../../public/core.js';
@@ -31,6 +32,12 @@ export async function handler(event){
  }
  let body;try{if((event.body?.length||0)>4*1024*1024)return response(413,{error:'Workspace exceeds size limit'});body=event.body?JSON.parse(event.body):{}}catch{return response(400,{error:'Invalid JSON'})}
  if(method==='POST'){
+  if(body.action==='time-list'){
+   if(!authenticated(event))return response(401,{error:'Sign in required'});
+   if(!timeEnabled())return response(200,{classes:[]});
+   try{return response(200,{classes:await readClasses()})}
+   catch{return response(502,{error:'TIME schedule unavailable. Check Apps Script deployment and token.'})}
+  }
   if(body.action==='login'){if(!equal(body.password||'',process.env.APP_PASSWORD)){await new Promise(r=>setTimeout(r,600));return response(401,{error:'Invalid password'})}const exp=Date.now()+SESSION_SECONDS*1000;return response(200,{ok:true},{'Set-Cookie':secureCookie(exp+'.'+sign(exp),SESSION_SECONDS)})}
   if(body.action==='logout')return response(200,{ok:true},{'Set-Cookie':secureCookie('',0)});
   return response(400,{error:'Unknown action'});
@@ -38,7 +45,7 @@ export async function handler(event){
  if(!authenticated(event))return response(401,{error:'Sign in required'});
  try{
   await connect();
-  if(method==='GET'){let doc=await Workspace.findById(KEY).lean();if(!doc){try{doc=await Workspace.create({_id:KEY,revision:0,state:seed()})}catch(e){if(e.code!==11000)throw e;doc=await Workspace.findById(KEY).lean()}}return response(200,{state:doc.state,revision:doc.revision})}
+  if(method==='GET'){let doc=await Workspace.findById(KEY).lean();if(!doc){try{doc=await Workspace.create({_id:KEY,revision:0,state:seed()})}catch(e){if(e.code!==11000)throw e;doc=await Workspace.findById(KEY).lean()}}return response(200,{state:doc.state,revision:doc.revision,timeEnabled:timeEnabled()})}
   if(!Number.isInteger(body.revision)||body.revision<0)return response(400,{error:'Invalid revision'});
   try{validateState(body.state)}catch{return response(400,{error:'Invalid study data'})}
   const doc=await Workspace.findOneAndUpdate({_id:KEY,revision:body.revision},{$set:{state:body.state},$inc:{revision:1}},{new:true}).lean();
