@@ -18,3 +18,9 @@ test-results/
 # Local documentation
 [Rr][Ee][Aa][Dd][Mm][Ee]
 [Rr][Ee][Aa][Dd][Mm][Ee].*
+
+# Compiled by scripts/build.mjs from app/
+/public/app.js
+/public/core.js
+/netlify/functions/state.mjs
+/netlify/time.mjs
