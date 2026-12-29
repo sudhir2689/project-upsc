@@ -1,3 +1,4 @@
+import { todayLectures } from "../components/lecturePlans";
 import { store, today } from "../store";
 import { head, btn } from "../utils/ui";
 import { forecast } from "../../shared/utils/forecast";
@@ -28,6 +29,7 @@ export function cat() {
     list.map((s) => subjectCard(s, f.ends)).join("") +
     '</div><div class="grid">' +
     timePanel() +
+    todayLectures(group) +
     timerPanel("CAT") +
     catTargets() +
     testPanel(true) +

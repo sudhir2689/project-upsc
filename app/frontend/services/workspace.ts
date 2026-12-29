@@ -1,3 +1,4 @@
+import { rolledAssignments } from "../../shared/utils/lecturePlans";
 import { validateState } from "../../shared/models/validation";
 import { KEY, store, DRAFT, today } from "../store";
 import { toast, $ } from "../utils/ui";
@@ -84,7 +85,13 @@ export function mutate(fn) {
   }
   const previous = structuredClone(store.state);
   try {
+    // Settle overdue dates before changing completion flags, then prune deleted lectures.
+    const day = today();
+    if (store.state.lectureAssignments)
+      store.state.lectureAssignments = rolledAssignments(store.state, day);
     fn(store.state);
+    if (store.state.lectureAssignments)
+      store.state.lectureAssignments = rolledAssignments(store.state, day);
     validateState(store.state);
   } catch (e) {
     store.state = previous;

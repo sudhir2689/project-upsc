@@ -1,3 +1,4 @@
+import type { Assignment } from "../shared/utils/lecturePlans";
 import { dateKey } from "../shared/utils/dates";
 import { seed } from "../shared/models/syllabus";
 export const today = () => dateKey(),
@@ -27,6 +28,7 @@ export const store = {
 };
 type InitialState = ReturnType<typeof seed>;
 type WorkspaceState = InitialState & {
+  lectureAssignments?: Assignment[];
   settings: InitialState["settings"] & { weeklyFrom?: string };
   disciplines?: string[];
   blocks?: Array<{

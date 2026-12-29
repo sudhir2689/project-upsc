@@ -1,8 +1,8 @@
 import { fc } from "../services/workspace";
 import { realisticForecast } from "../../shared/utils/forecast";
 import { daysBetween, pretty } from "../../shared/utils/dates";
-import { panel, btn, esc, empty } from "../utils/ui";
-import { store, today } from "../store";
+import { panel, btn } from "../utils/ui";
+import { store } from "../store";
 
 export function upscTargets() {
   const f = fc(),
@@ -42,30 +42,6 @@ export function upscTargets() {
         : "Based on your actual completion history after at least 14 days and seven planned lectures.") +
       "</p>",
     btn("Edit target", "upsc-target"),
-  );
-}
-export function todayUpscPlan() {
-  const plan = fc().plan.filter((x) => x.date === today());
-  return panel(
-    "Today’s lecture plan",
-    plan.length
-      ? '<div class="today-plan">' +
-          plan
-            .map(
-              (x) =>
-                '<div class="listitem"><div class="grow"><b>' +
-                esc(
-                  store.state.subjects.find((s) => s.id === x.subject)?.name,
-                ) +
-                '</b><div class="small muted">' +
-                esc(x.item.title) +
-                "</div></div>" +
-                btn("Done", "lecture-done", x.item.id) +
-                "</div>",
-            )
-            .join("") +
-          "</div>"
-      : empty("No pending lectures scheduled today."),
   );
 }
 export function catTargets() {

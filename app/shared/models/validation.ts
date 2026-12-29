@@ -34,6 +34,7 @@ export function validateState(s) {
     if (!str(x, 80) || !x || ids.has(x)) fail();
     ids.add(x);
   };
+  const lectures = new Set<string>();
   for (const x of s.subjects) {
     id(x.id);
     if (
@@ -45,6 +46,7 @@ export function validateState(s) {
       fail();
     for (const l of x.items) {
       id(l.id);
+      lectures.add(l.id);
       if (
         !str(l.title) ||
         !l.title ||
@@ -53,6 +55,10 @@ export function validateState(s) {
       )
         fail();
     }
+  }
+  if (!arr(s.lectureAssignments ?? [], 30000)) fail();
+  for (const row of s.lectureAssignments ?? []) {
+    if (!row || !day(row.date) || !lectures.delete(row.lectureId)) fail();
   }
   const names = s.disciplines ?? [];
   if (

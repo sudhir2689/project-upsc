@@ -1,3 +1,4 @@
+import { editDay } from "./components/lecturePlans";
 import { routineAction } from "./actions/routine";
 import { subjectsAction } from "./actions/subjects";
 import { studyAction } from "./actions/study";
@@ -24,7 +25,16 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 window.addEventListener("online", () => void sync());
+let displayedDay = today();
 setInterval(() => {
+  if (
+    ["upsc", "cat", "settings"].includes(path()) &&
+    displayedDay !== today() &&
+    !$<HTMLDialogElement>("#modal").open
+  ) {
+    displayedDay = today();
+    render();
+  }
   updateTimer();
   if (
     store.state.timer?.runningSince &&
@@ -90,6 +100,16 @@ document.addEventListener("click", async (e) => {
   if (!["local", "cloud"].includes(store.mode)) return;
   if (a.startsWith("go-")) {
     location.hash = a.slice(3);
+    return;
+  }
+  if (a === "plan-day") return editDay(id);
+  if (a === "plan-week") {
+    location.hash = "settings";
+    window.addEventListener(
+      "hashchange",
+      () => document.getElementById("week-" + id)?.scrollIntoView(),
+      { once: true },
+    );
     return;
   }
   if (routineAction(a, id)) return;

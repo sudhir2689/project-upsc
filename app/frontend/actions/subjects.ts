@@ -2,7 +2,7 @@ import { store, today } from "../store";
 import { mutate } from "../services/workspace";
 import { render } from "../router";
 import { field, titleRequired } from "../utils/ui";
-import { subject, markLecture, findLecture } from "../components/subjects";
+import { subject, findLecture } from "../components/subjects";
 import { uid } from "../../shared/utils/dates";
 import { modal } from "../components/modal";
 import { makeSubject } from "../../shared/models/syllabus";
@@ -136,9 +136,7 @@ export function subjectsAction(a: string, id: string): boolean {
           s.items = s.items.filter((x) => x.id !== id);
         });
       break;
-    case "lecture-done":
-      markLecture(id, true);
-      break;
+
     default:
       return false;
   }

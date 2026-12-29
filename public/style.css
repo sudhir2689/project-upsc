@@ -53,3 +53,10 @@
 
 .syllabus-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:700px){.syllabus-metrics{grid-template-columns:1fr}}
+
+.plan-day{border-top:1px solid #27392c;padding:12px 0}
+.plan-day .listitem{padding:6px 0;border:0}
+.lecture-options summary{cursor:pointer;font-weight:650;padding:12px 0}
+.lecture-choice{display:flex;align-items:center;gap:10px;padding:9px 0;cursor:pointer;overflow-wrap:anywhere}
+.lecture-choice input[type=checkbox]{width:18px;height:18px;flex:none}
+[id^="week-"]{scroll-margin-top:110px}

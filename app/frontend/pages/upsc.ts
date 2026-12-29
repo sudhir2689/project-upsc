@@ -1,10 +1,11 @@
+import { todayLectures } from "../components/lecturePlans";
 import { store, today } from "../store";
 import { head, btn } from "../utils/ui";
 import { forecast } from "../../shared/utils/forecast";
 import { syllabusCards } from "../components/syllabus";
 import { subjectCard } from "../components/subjects";
 import { timerPanel } from "../components/timer";
-import { upscTargets, todayUpscPlan } from "../components/targets";
+import { upscTargets } from "../components/targets";
 import { testPanel } from "../components/results";
 export function upsc() {
   const group = store.group,
@@ -24,9 +25,9 @@ export function upsc() {
     '">Sociology optional</button></div>' +
     list.map((s) => subjectCard(s, f.ends)).join("") +
     '</div><div class="grid">' +
+    todayLectures(group) +
     timerPanel("UPSC") +
     upscTargets() +
-    todayUpscPlan() +
     testPanel(false) +
     "</div></div>"
   );

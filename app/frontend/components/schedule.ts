@@ -34,7 +34,9 @@ export function timePanel(day?) {
             ? ""
             : day
               ? "No imported class for this date."
-              : "No upcoming classes imported.")),
+              : store.classes.length
+                ? "All imported classes have ended."
+                : "No classes in the TIME feed. Refresh reloads the saved timetable. Check the syncTime trigger in Apps Script if a schedule email is missing.")),
     btn("Refresh", "time-refresh"),
   );
 }

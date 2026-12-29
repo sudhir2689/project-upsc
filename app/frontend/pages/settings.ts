@@ -1,3 +1,4 @@
+import { weekPlanner } from "../components/lecturePlans";
 import { DAYS, pretty, uid } from "../../shared/utils/dates";
 import { field, $, head, btn, panel, empty, toast } from "../utils/ui";
 import { today, store } from "../store";
@@ -132,7 +133,8 @@ export function settings() {
         slotInputs(q.base) +
         '<button class="primary" type="submit">Save weekly schedule</button></form>',
     ) +
-    tracks.map(schedulePanel).join("") +
+    weekPlanner("GS") +
+    tracks.map((t) => schedulePanel(t) + weekPlanner(t.group)).join("") +
     panel(
       "Current GS forecast",
       '<div id="gsforecast" class="bigforecast" aria-live="polite">' +
