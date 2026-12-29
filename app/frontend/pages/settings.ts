@@ -1,7 +1,8 @@
 import { DAYS, pretty, uid } from "../../shared/utils/dates";
 import { field, $, head, btn, panel, empty, toast } from "../utils/ui";
 import { today, store } from "../store";
-import { forecast, catPlan } from "../../shared/utils/forecast";
+import { forecast, lecturePlan } from "../../shared/utils/forecast";
+import { forecastLabel } from "../components/syllabus";
 import { fc, mutate } from "../services/workspace";
 import { modal } from "../components/modal";
 export function slotInputs(values, prefix = "s") {
@@ -13,15 +14,88 @@ export function slotInputs(values, prefix = "s") {
     "</div>"
   );
 }
-export function forecastLabel(f) {
-  return f.complete ? "Complete" : f.end ? pretty(f.end) : "No available slots";
-}
 export function applyWeekly(s, slots) {
   s.settings.base = slots;
   s.settings.weeklyFrom = today();
 }
+const tracks = [
+  { group: "CAT", name: "CAT", key: "catPlan", prefix: "cat" },
+  {
+    group: "Optional",
+    name: "Sociology",
+    key: "sociologyPlan",
+    prefix: "sociology",
+  },
+] as const;
+type Track = (typeof tracks)[number];
+function schedulePanel(t: Track) {
+  const plan = lecturePlan(store.state, t.group),
+    p = t.prefix;
+  return panel(
+    t.name + " weekly lecture capacity",
+    '<form id="' +
+      p +
+      'form"><div class="formgrid">' +
+      field("Start date", p + "Start", plan.start, "date", "required") +
+      field(
+        "Minutes per lecture",
+        p + "Minutes",
+        plan.minutes,
+        "number",
+        'min="1" max="1440" required',
+      ) +
+      '</div><p class="muted small">Maximum lectures per day · 0 for a day off</p>' +
+      slotInputs(plan.base, p) +
+      '<button class="primary" type="submit">Save ' +
+      t.name +
+      " schedule</button></form>",
+  );
+}
+function forecastPanel(t: Track) {
+  return panel(
+    "Current " + t.name + (t.group === "CAT" ? " syllabus" : "") + " forecast",
+    '<div class="bigforecast" id="' +
+      t.prefix +
+      'forecast" aria-live="polite">' +
+      forecastLabel(forecast(store.state, today(), t.group)) +
+      "</div>",
+  );
+}
+function updatePlan(form: HTMLFormElement, t: Track, save: boolean) {
+  const p = t.prefix,
+    result = $("#" + p + "forecast");
+  if (!form.checkValidity()) {
+    result.textContent = "Check the date, duration and daily lecture counts.";
+    return;
+  }
+  const data = new FormData(form);
+  const plan = {
+    start: String(data.get(p + "Start")),
+    minutes: Number(data.get(p + "Minutes")),
+    base: DAYS.map((_, i) => Number(data.get(p + i))),
+  };
+  if (plan.base.some((n) => n * plan.minutes > 1440)) {
+    result.textContent = "Daily lectures exceed 24 hours.";
+    if (save) toast(result.textContent);
+    return;
+  }
+  if (save) mutate((s) => (s[t.key] = plan));
+  else
+    result.textContent =
+      forecastLabel(
+        forecast({ ...store.state, [t.key]: plan }, today(), t.group),
+      ) + " (unsaved)";
+}
+export function savePlan(form: HTMLFormElement) {
+  const track = tracks.find((t) => form.id === t.prefix + "form");
+  if (!track) return false;
+  updatePlan(form, track, true);
+  return true;
+}
 document.addEventListener("input", (e) => {
   const form = (e.target as HTMLInputElement).form;
+  const track = tracks.find((t) => form?.id === t.prefix + "form");
+  if (track) return updatePlan(form, track, false);
   if (form?.id !== "baseform") return;
   const result = $("#gsforecast");
   if (!form.checkValidity()) {
@@ -47,11 +121,18 @@ export function settings() {
     ) +
     '<div class="grid columns"><div class="grid">' +
     panel(
-      "Weekly lecture capacity",
-      '<p class="muted small">Saving applies this weekly pattern from today onward and pauses date ranges. Single-day overrides still apply. Every day supports 0–10 lectures. At 150 minutes each, 10 lectures would require 25 hours; set realistic targets. Forecasts use lecture counts, not a hard daily hour cap.</p><div class="spacer"></div><form id="baseform">' +
+      "UPSC GS weekly lecture capacity",
+      '<p class="muted small">' +
+        (q.weeklyFrom
+          ? "Date ranges paused. "
+          : q.phases.length
+            ? "Saved date ranges apply until you save a weekly plan. "
+            : "") +
+        'Enter 0–10 lectures per day. Single-day overrides still apply.</p><div class="spacer"></div><form id="baseform">' +
         slotInputs(q.base) +
         '<button class="primary" type="submit">Save weekly schedule</button></form>',
     ) +
+    tracks.map(schedulePanel).join("") +
     panel(
       "Current GS forecast",
       '<div id="gsforecast" class="bigforecast" aria-live="polite">' +
@@ -59,6 +140,8 @@ export function settings() {
         '</div><p class="note">Based on remaining lectures, calendar capacity, completed lectures today and date overrides. This is a planned forecast, not a guarantee.</p><div class="spacer"></div>' +
         btn("Preview alternate schedule", "whatif"),
     ) +
+    tracks.map(forecastPanel).join("") +
+    /* Date-range editor paused. Keep saved ranges until a GS weekly plan replaces them.
     panel(
       "Date-range schedules",
       '<p class="muted small">' +
@@ -85,8 +168,9 @@ export function settings() {
           .join(""),
       btn("+ Phase", "phase-new"),
     ) +
+    */
     panel(
-      "Single-day overrides",
+      "GS single-day overrides",
       q.overrides.length
         ? q.overrides
             .map(
@@ -110,7 +194,7 @@ export function settings() {
         field("Planning start", "start", q.start, "date", "required") +
         field("GS target deadline", "target", q.target, "date", "required") +
         field(
-          "Lecture minutes",
+          "GS lecture minutes",
           "minutes",
           q.minutes,
           "number",
@@ -217,30 +301,6 @@ export function phaseDialog(p?) {
           );
         else s.settings.phases.push(a);
       });
-    },
-  );
-}
-export function editCatPlan() {
-  const c = catPlan(store.state);
-  modal(
-    "CAT lecture schedule",
-    field("Start date", "start", c.start, "date", "required") +
-      field(
-        "Minutes per lecture",
-        "minutes",
-        c.minutes,
-        "number",
-        'min="1" max="1440" required',
-      ) +
-      "<p>Maximum lectures per day · 0 for a day off</p>" +
-      slotInputs(c.base),
-    (d) => {
-      const base = DAYS.map((_, i) => +d["s" + i]);
-      if (base.some((n) => n * d.minutes > 1440))
-        throw new Error("Daily lectures exceed 24 hours.");
-      mutate(
-        (s) => (s.catPlan = { start: d.start, minutes: +d.minutes, base }),
-      );
     },
   );
 }

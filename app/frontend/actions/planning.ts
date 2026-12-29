@@ -1,20 +1,12 @@
 import { store, today } from "../store";
 import { mutate } from "../services/workspace";
 import { $, field } from "../utils/ui";
-import {
-  editCatPlan,
-  phaseDialog,
-  slotInputs,
-  routineSlots,
-  forecastLabel,
-} from "../pages/settings";
+import { phaseDialog, slotInputs, routineSlots } from "../pages/settings";
+import { forecastLabel } from "../components/syllabus";
 import { modal } from "../components/modal";
 import { forecast } from "../../shared/utils/forecast";
 export function planningAction(a: string, id: string): boolean {
   switch (a) {
-    case "cat-plan":
-      editCatPlan();
-      break;
     case "upsc-target":
       modal(
         "Edit UPSC target",

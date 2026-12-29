@@ -3,9 +3,9 @@ import { store, today } from "../store";
 import { fc, mutate } from "../services/workspace";
 import { esc, pct, bar, btn, empty } from "../utils/ui";
 import { pretty } from "../../shared/utils/dates";
-export function subjectCard(s, catEnds = {}) {
+export function subjectCard(s, ends = {}) {
   const p = progress([s]);
-  const finish = s.group === "GS" ? fc().ends[s.id] : catEnds[s.id];
+  const finish = s.group === "GS" ? fc().ends[s.id] : ends[s.id];
   return (
     '<details class="panel subject-card" data-subject="' +
     s.id +

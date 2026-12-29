@@ -13,20 +13,33 @@ export const catPlan = (s) =>
     minutes: 240,
     base: Array(7).fill(1),
   };
+export function lecturePlan(s, group: string) {
+  if (group === "GS") return s.settings;
+  if (group === "CAT") return catPlan(s);
+  return (
+    s.sociologyPlan ?? {
+      start: s.settings.start,
+      minutes: 150,
+      base: Array(7).fill(1),
+    }
+  );
+}
 export function forecast(state, now = dateKey(), group = "GS") {
   const subjects = state.subjects.filter((s) => s.group === group);
   const pending = subjects.flatMap((s) =>
     s.items.filter((x) => !x.done).map((x) => ({ subject: s.id, item: x })),
   );
   const schedule =
-    group === "CAT"
-      ? { ...catPlan(state), phases: [], overrides: [] }
+    group !== "GS"
+      ? { ...lecturePlan(state, group), phases: [], overrides: [] }
       : state.settings;
   const start = now > schedule.start ? now : schedule.start;
   let d = start,
     i = 0,
     ends = {},
     plan = [];
+  if (!subjects.some((s) => s.items.length))
+    return { end: null, ends, plan, complete: false, empty: true };
   if (!pending.length) return { end: null, ends, plan, complete: true };
   for (
     let days = 0;

@@ -38,5 +38,6 @@ type WorkspaceState = InitialState & {
     end: number;
     plan: boolean;
   }>;
+  sociologyPlan?: { minutes: number; start: string; base: number[] };
   catPlan?: { minutes: number; start: string; base: number[] };
 };

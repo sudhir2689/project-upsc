@@ -13,7 +13,7 @@ import { routineBody } from "./pages/routine";
 import { markLecture } from "./components/subjects";
 import { toggleProfile } from "./components/profile";
 import { api } from "./services/api";
-import { routineSlots, applyWeekly } from "./pages/settings";
+import { routineSlots, applyWeekly, savePlan } from "./pages/settings";
 import { refreshClasses } from "./services/schedule";
 import { upgradeCatSyllabus } from "../shared/models/syllabus";
 import { validateState } from "../shared/models/validation";
@@ -132,6 +132,10 @@ document.addEventListener("submit", async (e) => {
   const form = e.target as HTMLFormElement;
   if (form.id === "modalform") return;
   const d = Object.fromEntries(new FormData(form));
+  if (savePlan(form)) {
+    e.preventDefault();
+    return;
+  }
   if (form.id === "baseform") {
     e.preventDefault();
     mutate((s) => applyWeekly(s, routineSlots(d)));

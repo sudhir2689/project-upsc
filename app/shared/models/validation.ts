@@ -61,15 +61,15 @@ export function validateState(s) {
     new Set(names.map((n) => n.toLowerCase())).size !== names.length
   )
     fail();
-  const c = s.catPlan;
-  if (
-    c &&
-    (!day(c.start) ||
-      !slots(c.base) ||
-      !num(c.minutes, 1, 1440) ||
-      c.base.some((v) => v * c.minutes > 1440))
-  )
-    fail();
+  for (const c of [s.catPlan, s.sociologyPlan])
+    if (
+      c &&
+      (!day(c.start) ||
+        !slots(c.base) ||
+        !num(c.minutes, 1, 1440) ||
+        c.base.some((v) => v * c.minutes > 1440))
+    )
+      fail();
   if (!arr(s.blocks ?? [], 20000)) fail();
   for (const b of s.blocks ?? []) {
     id(b.id);

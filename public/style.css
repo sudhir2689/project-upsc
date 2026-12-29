@@ -50,3 +50,6 @@
 .legend span,.subjectrow span:first-child,.group-tabs button{overflow-wrap:anywhere}
 .listitem .grow{flex-basis:145px}
 #modal-error:not(:empty){margin-top:12px;color:#ffb5a7}
+
+.syllabus-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:700px){.syllabus-metrics{grid-template-columns:1fr}}
