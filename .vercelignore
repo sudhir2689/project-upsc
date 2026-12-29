@@ -1,0 +1,7 @@
+.env
+.env.*
+tests/
+test/
+__tests__/
+*.backup.json
+.netlify/

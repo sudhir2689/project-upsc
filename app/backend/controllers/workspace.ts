@@ -1,8 +1,8 @@
-import { response } from "../utils/http";
-import { timeEnabled } from "../services/schedule";
-import { connect, Workspace, KEY } from "../services/database";
-import { seed } from "../../shared/models/syllabus";
-import { validateState } from "../../shared/models/validation";
+import { response } from "../utils/http.js";
+import { timeEnabled } from "../services/schedule.js";
+import { connect, Workspace, KEY } from "../services/database.js";
+import { seed } from "../../shared/models/syllabus.js";
+import { validateState } from "../../shared/models/validation.js";
 export async function workspace(method: string, body) {
   try {
     await connect();

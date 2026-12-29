@@ -1,7 +1,7 @@
-import { session } from "./controllers/session";
-import { workspace } from "./controllers/workspace";
-import { MIN_PASSWORD_LENGTH, authenticated } from "./utils/auth";
-import { response } from "./utils/http";
+import { session } from "./controllers/session.js";
+import { workspace } from "./controllers/workspace.js";
+import { MIN_PASSWORD_LENGTH, authenticated } from "./utils/auth.js";
+import { response } from "./utils/http.js";
 export async function handler(event: {
   httpMethod: string;
   headers: Record<string, string>;

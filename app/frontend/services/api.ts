@@ -1,5 +1,5 @@
 export async function api(method = "GET", data?: unknown) {
-  const r = await fetch("/.netlify/functions/state", {
+  const r = await fetch("/api/state", {
     method,
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },

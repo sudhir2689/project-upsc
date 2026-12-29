@@ -4,9 +4,9 @@ import {
   SESSION_SECONDS,
   secureCookie,
   sign,
-} from "../utils/auth";
-import { response } from "../utils/http";
-import { timeEnabled, readClasses } from "../services/schedule";
+} from "../utils/auth.js";
+import { response } from "../utils/http.js";
+import { timeEnabled, readClasses } from "../services/schedule.js";
 export async function session(event, body) {
   if (body.action === "time-list") {
     if (!authenticated(event))

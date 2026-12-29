@@ -1,4 +1,4 @@
-import { uid } from "../utils/dates";
+import { uid } from "../utils/dates.js";
 export const progress = (subjects) => {
   const total = subjects.reduce((a, s) => a + s.items.length, 0),
     done = subjects.reduce(

@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["app/**/*.ts"]
+  "include": ["app/**/*.ts", "api/**/*.ts"]
 }

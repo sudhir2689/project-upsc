@@ -253,7 +253,7 @@ export function settings() {
       '<p class="note">' +
         (store.mode === "local"
           ? "Local browser storage only. Export JSON before clearing browser data or moving to the cloud."
-          : "Your workspace is stored in MongoDB via a password-protected Netlify function. Export backups periodically.") +
+          : "Your workspace is stored in MongoDB via a password-protected API. Export backups periodically.") +
         '</p><div class="spacer"></div><div class="actions">' +
         btn("Export JSON", "export") +
         btn("Restore JSON", "import") +
