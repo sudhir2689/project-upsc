@@ -45,3 +45,8 @@
 }
 @media(max-width:1000px){.columns,.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:360px){.metrics{grid-template-columns:1fr}}
+
+.legend,.sectiontitle,.listitem{flex-wrap:wrap}
+.legend span,.subjectrow span:first-child,.group-tabs button{overflow-wrap:anywhere}
+.listitem .grow{flex-basis:145px}
+#modal-error:not(:empty){margin-top:12px;color:#ffb5a7}

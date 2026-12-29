@@ -1,8 +1,8 @@
-import {coachingBlock,DAYS,uid,dateKey,addDays,weekday,daysBetween,pretty,hms,hours,progress,makeSubject,seed,upgradeCatSyllabus,scopedTimer,capacity,forecast,realisticForecast,timerSeconds,stopSegment,dailyTotals,streaks,sumSessions,validateState} from './core.js';
+import {validName,catPlan,routineData,results,coachingBlock,DAYS,uid,dateKey,addDays,weekday,daysBetween,pretty,hms,hours,progress,makeSubject,seed,upgradeCatSyllabus,scopedTimer,capacity,forecast,realisticForecast,timerSeconds,stopSegment,dailyTotals,streaks,sumSessions,validateState} from './core.js';
 const $=q=>document.querySelector(q), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>dateKey(), KEY='project2028.local.v1', DRAFT='project2028.cloud-draft.v1';
-let state=seed(),mode='loading',rev=0,dirty=false,saving=false,locked=false,oldDraft=false,group='GS',month=today().slice(0,7),selected=today(),filter='All',logFilter='All',openSubjects=new Set(),modalCallback=null,toastTimeout,forecastCache;
-const pages=['Overview','UPSC','CAT','Calendar','To-Do','Analytics','Study Logs','Settings'];
+let state=seed(),mode='loading',rev=0,dirty=false,saving=false,locked=false,oldDraft=false,group='GS',month=today().slice(0,7),selected=today(),logFilter='All',openSubjects=new Set(),modalCallback=null,toastTimeout,forecastCache;
+const pages=['Overview','UPSC','CAT','Calendar','Routine','Analytics','Study Logs','Settings'];
 const path=()=>decodeURIComponent(location.hash.slice(1)||'dashboard').toLowerCase();
 const pageKey=p=>p==='Overview'?'dashboard':p.toLowerCase().replaceAll(' ','-');
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('#toast').classList.remove('show'),4800)}
@@ -36,8 +36,8 @@ function panel(title,body,actions=''){return '<section class="panel"><div class=
 function empty(t){return '<div class="empty">'+esc(t)+'</div>'}
 function field(label,name,value='',type='text',extra=''){return '<div class="field"><label for="f-'+name+'">'+esc(label)+'</label><input id="f-'+name+'" name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></div>'}
 function select(label,name,options,value){return '<div class="field"><label for="f-'+name+'">'+esc(label)+'</label><select id="f-'+name+'" name="'+name+'">'+options.map(x=>'<option '+(x===value?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>'}
-function modal(title,html,callback,submit='Save'){modalCallback=callback;$('#modaltitle').textContent=title;$('#modalbody').innerHTML=html;$('#modalsubmit').textContent=submit;$('#modal').showModal()}
-$('#modalform').addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));try{if(modalCallback?.(data)!==false)$('#modal').close()}catch(err){toast(err.message)}});
+function modal(title,html,callback,submit='Save'){modalCallback=callback;$('#modaltitle').textContent=title;$('#modalbody').innerHTML=html+'<div id="modal-error" role="alert"></div>';$('#modalsubmit').textContent=submit;$('#modal').showModal()}
+$('#modalform').addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));try{if(modalCallback?.(data)!==false)$('#modal').close()}catch(err){$('#modal-error').textContent=err.message}});
 function toggleProfile(open){
  $('#profile-actions').hidden=!open;
  $('#account').setAttribute('aria-expanded',String(open));
@@ -60,10 +60,20 @@ function render(){
   $('#app').innerHTML='<section class="panel" style="max-width:480px;margin:50px auto"><p class="eyebrow">Project 2028</p><h1>'+ (mode==='login'?'Your private workspace':mode==='loading'?'Loading workspace':'Cloud unavailable')+'</h1><p class="muted">'+(mode==='login'?'Enter your private access password to retrieve your study data.':mode==='loading'?'Connecting to storage.':'We couldn’t load your workspace. Retry the connection or open your profile to log out.')+'</p><div class="spacer"></div>'+(mode==='login'?'<form id="loginform">'+field('Access password','password','','password','required autocomplete="current-password"')+'<button class="primary" type="submit">Sign in</button></form>':btn('Retry','reload'))+'</section>';return
  }
  const s=streaks(state);$('#streak').textContent='◇ '+s.current+' day streak';
- const fns={dashboard,upsc,cat,calendar,'to-do':todo,analytics,'study-logs':logs,settings};
+ const fns={dashboard,upsc,cat,calendar,routine,analytics,'study-logs':logs,settings};
  $('#app').innerHTML=(fns[path()]||dashboard)();updateTimer();mountActivity();
 }
-function weeklyChart(count=7){const t=dailyTotals(state),ds=Array.from({length:count},(_,i)=>addDays(today(),i-count+1));const max=Math.max(3600,...ds.map(d=>t[d]?.total||0));return '<div class="chart">'+ds.map(d=>{const v=t[d]||{UPSC:0,CAT:0,Other:0,total:0};return '<div class="chartcol"><small>'+hours(v.total)+'</small><div class="charttrack" title="'+esc(pretty(d)+' · '+hms(v.total))+'"><span style="height:'+v.UPSC/max*100+'%"></span><span class="cat" style="height:'+v.CAT/max*100+'%"></span><span class="other" style="height:'+v.Other/max*100+'%"></span></div><small>'+DAYS[weekday(d)]+'</small></div>'}).join('')+'</div><div class="legend"><span><i style="background:#96db72"></i>UPSC</span><span><i style="background:#429a63"></i>CAT</span><span><i style="background:#2b6543"></i>Other</span></div>'}
+function weeklyChart(count=7){
+ const totals=dailyTotals(state),days=Array.from({length:count},(_,i)=>addDays(today(),i-count+1));
+ const max=Math.max(3600,...days.map(d=>totals[d]?.total||0));
+ const series=tracked().map((name,i)=>({name,color:['#96db72','#429a63'][i]??'hsl('+Math.round(i*137.5)+' 58% 64%)'}));
+ const columns=days.map(d=>{
+  const v=totals[d]||{};
+  const segments=series.map(({name,color})=>'<span title="'+esc(name+' · '+hms(v[name]))+'" style="background:'+color+';height:'+(v[name]||0)/max*100+'%"></span>').join('');
+  return '<div class="chartcol"><small>'+hours(v.total||0)+'</small><div class="charttrack" title="'+esc(pretty(d)+' · '+hms(v.total))+'">'+segments+'</div><small>'+DAYS[weekday(d)]+'</small></div>';
+ });
+ return '<div class="chart">'+columns.join('')+'</div><div class="legend">'+series.map(({name,color})=>'<span><i style="background:'+color+'"></i>'+esc(name)+'</span>').join('')+'</div>';
+}
 function subjectBars(subjects){return subjects.map(s=>{const p=progress([s]);return '<div class="subjectrow"><span class="subjectname">'+esc(s.name)+'</span>'+bar(p.pct)+'<span class="number">'+p.done+'/'+p.total+'</span></div>'}).join('')||empty('No subjects yet.')}
 function recentSessions(category){
  const items=state.sessions.filter(x=>x.category===category).reverse().slice(0,3);
@@ -82,11 +92,10 @@ function timerPanel(category=''){
  const title=category?category+' timer':'Overall study timer';
  const totals=dailyTotals(state)[today()]||{total:0,UPSC:0,CAT:0,Other:0};
  const total=category?totals[category]:totals.total;
- const description=blocked?'A different study session is active. Finish it in Overview first.':t?esc(t.category+' · '+t.label):category?'Start a '+category+' study session.':'Start a session for UPSC, CAT or other study.';
+ const description=blocked?'A different study session is active. Finish it in Overview first.':t?esc(t.category+' · '+t.label):category?'Start a '+category+' study session.':'Start a session for any discipline.';
  const controls=blocked?btn('Open Overview','go-dashboard','', 'primary'):t?(t.runningSince?btn('Pause','pause',category):btn('Resume','resume',category,'primary'))+btn('Finish & log','finish',category,'primary')+btn('Discard','discard',category):btn('Start session','timer-open',category,'primary');
- return panel(title,'<p class="muted small">'+description+'</p><div class="timerface" data-timer="'+esc(category)+'" aria-label="Current session duration">'+hms(timerSeconds(t))+'</div><div class="timeractions">'+controls+'</div><div class="spacer"></div><div class="row"><div><div class="muted small">Logged today</div><strong class="timer-total">'+hms(total)+'</strong></div><div>'+btn('Add time manually','manual-category',category)+'</div></div>'+(!category?'<p class="muted small" style="margin-top:10px">UPSC '+hms(totals.UPSC)+' · CAT '+hms(totals.CAT)+' · Other '+hms(totals.Other)+'</p>':recentSessions(category)));
+ return panel(title,'<p class="muted small">'+description+'</p><div class="timerface" data-timer="'+esc(category)+'" aria-label="Current session duration">'+hms(timerSeconds(t))+'</div><div class="timeractions">'+controls+'</div><div class="spacer"></div><div class="row"><div><div class="muted small">Logged today</div><strong class="timer-total">'+hms(total)+'</strong></div><div>'+btn('Add time manually','manual-category',category)+'</div></div>'+(!category?'<p class="muted small" style="margin-top:10px">'+tracked().map(c=>esc(c)+' '+hms(totals[c])).join(' · ')+'</p>':recentSessions(category)));
 }
-function taskList(tasks,full=false){return tasks.length?tasks.map(t=>'<div class="listitem"><input type="checkbox" data-change="task" data-id="'+t.id+'" '+(t.done?'checked':'')+' aria-label="Complete task"><div class="grow"><div class="'+(t.done?'done':'')+'">'+esc(t.title)+'</div><div class="small muted">'+esc(t.category)+' · '+pretty(t.date)+'</div></div>'+(full?btn('Edit','task-edit',t.id)+btn('Delete','task-delete',t.id):'')+'</div>').join(''):empty('No tasks for this view.')}
 function dashboard(){
  const p=progress(gs()),c=progress(state.subjects.filter(x=>x.group==='CAT'));
  return head('Your study workspace','CAT 2027 • UPSC CSE 2028 · Sociology optional')+'<div class="grid metrics">'+metric('UPSC completion',pct(p.pct),p.done+' / '+p.total+' GS lectures')+metric('CAT completion',pct(c.pct),c.done+' / '+c.total+' lectures')+metric('UPSC remaining lectures',p.left,'General Studies')+metric('CAT remaining lectures',c.left,'Quant · LRDI · VARC')+'</div><div class="overview-timer">'+timerPanel()+'</div>';
@@ -102,9 +111,9 @@ function todayUpscPlan(){
 function catTargets(){
  return panel('CAT target','<div class="muted small">Percentile goal</div><div class="bigforecast">'+state.settings.percentile+' percentile</div><div class="muted small">Personal score goal</div><div class="bigforecast">'+state.settings.score+' marks</div><div class="muted small">CAT exam date</div><strong>'+(state.settings.catDate?pretty(state.settings.catDate):'Not set')+'</strong>',btn('Edit target','cat-target'));
 }
-function subjectCard(s){const p=progress([s]);const finish=s.group==='GS'?fc().ends[s.id]:null;return '<details class="panel subject-card" data-subject="'+s.id+'" '+(openSubjects.has(s.id)?'open':'')+'><summary><div class="row"><div class="subjecttop"><h3>'+esc(s.name)+'</h3><div class="small muted">'+p.done+' / '+p.total+' '+(s.group==='Optional'?'items':'lectures')+' · '+(p.total?(p.left? p.left+' remaining':'Completed'):'Not configured')+(finish?' · '+pretty(finish):'')+'</div></div><span class="pill">'+pct(p.pct)+'</span><span class="muted">⌄</span></div>'+bar(p.pct)+'</summary><div class="details"><div class="actions">'+btn('Add items','lecture-add',s.id,'primary')+btn('Rename','subject-edit',s.id)+btn('Move up','subject-up',s.id)+btn('Move down','subject-down',s.id)+btn('Delete subject','subject-delete',s.id)+'</div><div class="spacer"></div><div class="items">'+(s.items.length?s.items.map(l=>'<div class="listitem"><input type="checkbox" data-change="lecture" data-id="'+l.id+'" '+(l.done?'checked':'')+' aria-label="Complete lecture"><div class="grow '+(l.done?'done':'')+'">'+esc(l.title)+(l.date?'<span class="small muted"> · '+pretty(l.date)+'</span>':'')+'</div>'+btn('Edit','lecture-edit',l.id)+btn('×','lecture-delete',l.id)+'</div>').join(''):empty('Add your lectures, chapters or topics.'))+'</div></div></details>'}
+function subjectCard(s,catEnds={}){const p=progress([s]);const finish=s.group==='GS'?fc().ends[s.id]:catEnds[s.id];return '<details class="panel subject-card" data-subject="'+s.id+'" '+(openSubjects.has(s.id)?'open':'')+'><summary><div class="row"><div class="subjecttop"><h3>'+esc(s.name)+'</h3><div class="small muted">'+p.done+' / '+p.total+' '+(s.group==='Optional'?'items':'lectures')+' · '+(p.total?(p.left? p.left+' remaining':'Completed'):'Not configured')+(finish?' · '+pretty(finish):'')+'</div></div><span class="pill">'+pct(p.pct)+'</span><span class="muted">⌄</span></div>'+bar(p.pct)+'</summary><div class="details"><div class="actions">'+btn('Add items','lecture-add',s.id,'primary')+btn('Rename','subject-edit',s.id)+btn('Move up','subject-up',s.id)+btn('Move down','subject-down',s.id)+btn('Delete subject','subject-delete',s.id)+'</div><div class="spacer"></div><div class="items">'+(s.items.length?s.items.map(l=>'<div class="listitem"><input type="checkbox" data-change="lecture" data-id="'+l.id+'" '+(l.done?'checked':'')+' aria-label="Complete lecture"><div class="grow '+(l.done?'done':'')+'">'+esc(l.title)+(l.date?'<span class="small muted"> · '+pretty(l.date)+'</span>':'')+'</div>'+btn('Edit','lecture-edit',l.id)+btn('×','lecture-delete',l.id)+'</div>').join(''):empty('Add your lectures, chapters or topics.'))+'</div></div></details>'}
 function upsc(){const p=progress(gs()),o=progress(state.subjects.filter(s=>s.group==='Optional')),f=fc();
- return head('UPSC preparation','CSE 2028 · track GS and Sociology separately',btn('+ Subject','subject-new',group,'primary'))+'<div class="grid metrics">'+metric('GS completion',pct(p.pct),p.done+' completed')+metric('Remaining GS lectures',p.left,(p.left*state.settings.minutes/60)+' hours')+metric('Projected GS finish',f.complete?'Complete':f.end?pretty(f.end):'Unscheduled','Target '+pretty(state.settings.target))+metric('Sociology',o.total?pct(o.pct):'Not set',o.total?o.done+' / '+o.total+' items':'Add your optional course')+'</div><div class="grid columns"><div><div class="group-tabs"><button data-action="group" data-id="GS" class="'+(group==='GS'?'active':'')+'">General Studies</button><button data-action="group" data-id="Optional" class="'+(group==='Optional'?'active':'')+'">Sociology optional</button></div>'+state.subjects.filter(s=>s.group===group).map(subjectCard).join('')+'</div><div class="grid">'+timerPanel('UPSC')+upscTargets()+todayUpscPlan()+'</div></div>';
+ return head('UPSC preparation','CSE 2028 · track GS and Sociology separately',btn('+ Subject','subject-new',group,'primary'))+'<div class="grid metrics">'+metric('GS completion',pct(p.pct),p.done+' completed')+metric('Remaining GS lectures',p.left,(p.left*state.settings.minutes/60)+' hours')+metric('Projected GS finish',f.complete?'Complete':f.end?pretty(f.end):'Unscheduled','Target '+pretty(state.settings.target))+metric('Sociology',o.total?pct(o.pct):'Not set',o.total?o.done+' / '+o.total+' items':'Add your optional course')+'</div><div class="grid columns"><div><div class="group-tabs"><button data-action="group" data-id="GS" class="'+(group==='GS'?'active':'')+'">General Studies</button><button data-action="group" data-id="Optional" class="'+(group==='Optional'?'active':'')+'">Sociology optional</button></div>'+state.subjects.filter(s=>s.group===group).map(s=>subjectCard(s)).join('')+'</div><div class="grid">'+timerPanel('UPSC')+upscTargets()+todayUpscPlan()+testPanel(false)+'</div></div>';
 }
 let timeEnabled=false,timeLoading=false,timeError=false,classes=[];
 async function refreshClasses(){
@@ -131,7 +140,7 @@ function timePanel(day){
   (content||(timeLoading?'Loading schedule…':timeError?'':day?'No imported class for this date.':'No upcoming classes imported.')),
   btn('Refresh','time-refresh'));
 }
-function cat(){const list=state.subjects.filter(s=>s.group==='CAT'),p=progress(list),m=[...state.mocks].sort((a,b)=>b.date.localeCompare(a.date));return head('CAT preparation',timeEnabled&&classes.length?'CAT 2027 · TIME schedule in Calendar':'CAT 2027 · TIME coaching, weekdays '+(state.settings.coachingStart||'17:00')+'–'+(state.settings.coachingEnd||'20:00')+' (editable)',btn('+ Subject','subject-new','CAT','primary')+btn('+ Mock result','mock-new'))+'<div class="grid metrics">'+metric('CAT completion',pct(p.pct),p.done+' / '+p.total+' lectures')+metric('Remaining CAT lectures',p.left,p.total+' total lectures')+metric('CAT study time',hms(sumSessions(state,'CAT')),'Logged sessions')+metric('Mock tests',m.length,'Recorded results')+'</div><div class="grid columns"><div>'+list.map(subjectCard).join('')+'</div><div class="grid">'+timePanel()+timerPanel('CAT')+catTargets()+panel('Mock performance',m.length?'<div class="bigforecast">'+m[0].percentile+'%ile</div><div class="muted">Latest score: '+(m[0].quant+m[0].varc+m[0].dilr)+'</div><div class="spacer"></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Score</th><th>%ile</th><th></th></tr></thead><tbody>'+m.map(x=>'<tr><td>'+pretty(x.date)+'</td><td>'+(x.quant+x.varc+x.dilr)+'</td><td>'+x.percentile+'</td><td>'+btn('Edit','mock-edit',x.id)+btn('×','mock-delete',x.id)+'</td></tr>').join('')+'</tbody></table></div>':empty('Record your first mock test result.'),btn('+ Mock','mock-new'))+'</div></div>'}
+function cat(){const list=state.subjects.filter(s=>s.group==='CAT'),p=progress(list),c=catPlan(state),f=forecast(state,today(),'CAT');return head('CAT preparation',timeEnabled&&classes.length?'CAT 2027 · TIME schedule in Calendar':'CAT 2027 · TIME coaching, weekdays '+(state.settings.coachingStart||'17:00')+'–'+(state.settings.coachingEnd||'20:00')+' (editable)',btn('+ Subject','subject-new','CAT','primary')+btn('Edit schedule','cat-plan')+btn('+ Mock result','mock-new'))+'<div class="grid metrics">'+metric('CAT completion',pct(p.pct),p.done+' / '+p.total+' lectures')+metric('Remaining CAT lectures',p.left,hours(p.left*c.minutes*60)+' remaining')+metric('CAT study time',hms(sumSessions(state,'CAT')),'Logged sessions')+metric('Projected CAT finish',forecastLabel(f),c.minutes+' min per lecture')+'</div><div class="grid columns"><div>'+list.map(s=>subjectCard(s,f.ends)).join('')+'</div><div class="grid">'+timePanel()+timerPanel('CAT')+catTargets()+testPanel(true)+'</div></div>'}
 let heatObserver;
 function heatmap(){
  return '<div class="activity"></div><div class="legend heat-key">Less '+[0,1,2,3,4,5].map(l=>'<i class="level'+l+'"></i>').join('')+' More</div>';
@@ -183,10 +192,9 @@ function mountActivity(){
  });
  heatObserver.observe(box);
 }
-function calendar(){const totals=dailyTotals(state),first=month+'-01',offset=weekday(first),count=new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate(),s=streaks(state),d=totals[selected]||{total:0,UPSC:0,CAT:0};const items=state.sessions.filter(x=>x.parts?x.parts.some(p=>p.date===selected):x.date===selected);return head('Study calendar','Daily study time, consistency and completed activities',btn('Log time','manual',selected,'primary'))+'<div class="grid metrics">'+metric('Current streak',s.current+' days','Minimum '+state.settings.streakMinutes+' minutes/day')+metric('Longest streak',s.longest+' days','Across logged history')+metric('Active days',Object.values(totals).filter(x=>x.total>0).length,'All logged study days')+metric('Selected date',hms(d.total),pretty(selected))+'</div><div class="grid columns">'+panel(new Date(first+'T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric'}),'<div class="calendar">'+DAYS.map(x=>'<div class="daylabel">'+x+'</div>').join('')+Array.from({length:offset},()=>'<div class="day blank"></div>').join('')+Array.from({length:count},(_,i)=>{const key=month+'-'+String(i+1).padStart(2,'0'),sec=totals[key]?.total||0;return '<button data-action="select-date" data-id="'+key+'" class="day '+(key===today()?'today ':'')+(key===selected?'selected ':'')+(sec?'level'+Math.min(5,Math.ceil(sec/7200)):'')+'"><span class="daydate">'+(i+1)+(classesOn(key).length?'<span title="TIME coaching" aria-label="TIME coaching"> •</span>':'')+'</span><span class="daytime">'+(sec?hours(sec):'—')+'</span></button>'}).join('')+'</div>',btn('‹','prev-month')+btn('Today','today-month')+btn('›','next-month'))+'<div>'+timePanel(selected)+panel(pretty(selected),'<div class="bigforecast">'+hms(d.total)+'</div><p class="muted">UPSC '+hms(d.UPSC)+' · CAT '+hms(d.CAT)+'</p><div class="spacer"></div>'+bar(d.total/(state.settings.dailyHours*3600)*100)+'<div class="small muted">'+Math.round(d.total/(state.settings.dailyHours*3600)*100)+'% of '+state.settings.dailyHours+'h daily goal</div><div class="spacer"></div>'+ (items.length?items.map(x=>'<div class="listitem"><div class="grow">'+esc(x.label)+'<div class="muted small">'+esc(x.category)+'</div></div><b>'+hms(x.parts?x.parts.filter(p=>p.date===selected).reduce((a,p)=>a+p.seconds,0):x.seconds)+'</b></div>').join(''):empty('No recorded study on this date.'))+'<div class="spacer"></div>'+taskList(state.tasks.filter(x=>x.date===selected)),btn('Log time','manual',selected))+'</div></div><div class="spacer"></div>'+panel('Yearly activity · '+month.slice(0,4),heatmap())}
-function todo(){const tasks=state.tasks.filter(t=>filter==='All'||filter==='Today'&&t.date===today()||filter==='Upcoming'&&t.date>today()&&!t.done||filter==='Overdue'&&t.date<today()&&!t.done||filter==='Completed'&&t.done).sort((a,b)=>a.done-b.done||a.date.localeCompare(b.date));return head('Your tasks','Organise preparation, coaching assignments and daily targets.',btn('+ New task','task-new','','primary'))+'<div class="group-tabs">'+['All','Today','Upcoming','Overdue','Completed'].map(x=>'<button class="'+(filter===x?'active':'')+'" data-action="filter" data-id="'+x+'">'+x+'</button>').join('')+'</div>'+panel('Tasks · '+tasks.length,taskList(tasks,true))}
-function logs(){const items=state.sessions.filter(s=>logFilter==='All'||s.category===logFilter).sort((a,b)=>b.date.localeCompare(a.date));return head('Study logs','Actual study sessions, recorded to the second.',btn('+ Manual log','manual','','primary')+btn('Export CSV','csv'))+'<div class="grid metrics">'+metric('All study',hms(sumSessions(state)),'Lifetime')+metric('UPSC',hms(sumSessions(state,'UPSC')),'Lifetime')+metric('CAT',hms(sumSessions(state,'CAT')),'Lifetime')+metric('Other',hms(sumSessions(state,'Other')),'Lifetime')+'</div><div class="group-tabs">'+['All','UPSC','CAT','Other'].map(x=>'<button data-action="log-filter" data-id="'+x+'" class="'+(logFilter===x?'active':'')+'">'+x+'</button>').join('')+'</div>'+panel('Recorded sessions',items.length?'<div class="tablewrap"><table><thead><tr><th>Date</th><th>Category</th><th>Activity</th><th>Duration</th><th>Actions</th></tr></thead><tbody>'+items.map(x=>'<tr><td>'+pretty(x.date)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.label)+'</td><td>'+hms(x.seconds)+'</td><td>'+btn('Edit','session-edit',x.id)+btn('Delete','session-delete',x.id)+'</td></tr>').join('')+'</tbody></table></div>':empty('No study sessions yet. Start a timer or log time manually.'))}
-function analytics(){const t=dailyTotals(state),active=Object.values(t).filter(x=>x.total>0),total=sumSessions(state),s=streaks(state),p=progress(gs()),f=fc();return head('Analytics','Actual effort and syllabus coverage, calculated from your records.')+'<div class="grid metrics">'+metric('Lifetime study',hms(total),'All categories')+metric('Avg. active day',hms(active.length?total/active.length:0),'Excludes inactive days')+metric('Longest streak',s.longest+' days','Actual recorded time')+metric('GS pace',p.left+' left',f.end?pretty(f.end):'No projected date')+'</div><div class="grid columns">'+panel('Last 14 days',weeklyChart(14))+panel('Study time by category',['UPSC','CAT','Other'].map(c=>'<div class="subjectrow"><span>'+c+'</span>'+bar(total?sumSessions(state,c)/total*100:0)+'<span class="number">'+hours(sumSessions(state,c))+'</span></div>').join(''))+'</div><div class="spacer"></div>'+panel('Subject completion',subjectBars(state.subjects))+'<div class="spacer"></div>'+panel('Annual study activity',heatmap())}
+function calendar(){const totals=dailyTotals(state),first=month+'-01',offset=weekday(first),count=new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate(),s=streaks(state),d=totals[selected]||{total:0,UPSC:0,CAT:0};const items=state.sessions.filter(x=>x.parts?x.parts.some(p=>p.date===selected):x.date===selected);return head('Study calendar','Daily study time, consistency and completed activities',btn('Log time','manual',selected,'primary'))+'<div class="grid metrics">'+metric('Current streak',s.current+' days','Minimum '+state.settings.streakMinutes+' minutes/day')+metric('Longest streak',s.longest+' days','Across logged history')+metric('Active days',Object.values(totals).filter(x=>x.total>0).length,'All logged study days')+metric('Selected date',hms(d.total),pretty(selected))+'</div><div class="grid columns">'+panel(new Date(first+'T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric'}),'<div class="calendar">'+DAYS.map(x=>'<div class="daylabel">'+x+'</div>').join('')+Array.from({length:offset},()=>'<div class="day blank"></div>').join('')+Array.from({length:count},(_,i)=>{const key=month+'-'+String(i+1).padStart(2,'0'),sec=totals[key]?.total||0;return '<button data-action="select-date" data-id="'+key+'" class="day '+(key===today()?'today ':'')+(key===selected?'selected ':'')+(sec?'level'+Math.min(5,Math.ceil(sec/7200)):'')+'"><span class="daydate">'+(i+1)+(classesOn(key).length?'<span title="TIME coaching" aria-label="TIME coaching"> •</span>':'')+'</span><span class="daytime">'+(sec?hours(sec):'—')+'</span></button>'}).join('')+'</div>',btn('‹','prev-month')+btn('Today','today-month')+btn('›','next-month'))+'<div>'+timePanel(selected)+panel(pretty(selected),'<div class="bigforecast">'+hms(d.total)+'</div><p class="muted">UPSC '+hms(d.UPSC)+' · CAT '+hms(d.CAT)+'</p><div class="spacer"></div>'+bar(d.total/(state.settings.dailyHours*3600)*100)+'<div class="small muted">'+Math.round(d.total/(state.settings.dailyHours*3600)*100)+'% of '+state.settings.dailyHours+'h daily goal</div><div class="spacer"></div>'+ (items.length?items.map(x=>'<div class="listitem"><div class="grow">'+esc(x.label)+'<div class="muted small">'+esc(x.category)+'</div></div><b>'+hms(x.parts?x.parts.filter(p=>p.date===selected).reduce((a,p)=>a+p.seconds,0):x.seconds)+'</b></div>').join(''):empty('No recorded study on this date.'))+'<div class="spacer"></div>'+btn('View routine','calendar-routine'),btn('Log time','manual',selected))+'</div></div><div class="spacer"></div>'+panel('Yearly activity · '+month.slice(0,4),heatmap())}
+function logs(){const items=state.sessions.filter(s=>logFilter==='All'||s.category===logFilter).sort((a,b)=>b.date.localeCompare(a.date));return head('Study logs','Actual study sessions, recorded to the second.',btn('+ Manual log','manual','','primary')+btn('+ Discipline','discipline')+btn('Export CSV','csv'))+'<div class="grid metrics">'+metric('All study',hms(sumSessions(state)),'Lifetime')+tracked().map(c=>metric(c,hms(sumSessions(state,c)),'Lifetime')).join('')+'</div><div class="group-tabs">'+['All',...tracked()].map(x=>btn(x,'log-filter',x,logFilter===x?'active':'')).join('')+'</div>'+panel('Recorded sessions',items.length?'<div class="tablewrap"><table><thead><tr><th>Date</th><th>Category</th><th>Activity</th><th>Duration</th><th>Actions</th></tr></thead><tbody>'+items.map(x=>'<tr><td>'+pretty(x.date)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.label)+'</td><td>'+hms(x.seconds)+'</td><td>'+btn('Edit','session-edit',x.id)+btn('Delete','session-delete',x.id)+'</td></tr>').join('')+'</tbody></table></div>':empty('No study sessions yet. Start a timer or log time manually.'))}
+function analytics(){const t=dailyTotals(state),active=Object.values(t).filter(x=>x.total>0),total=sumSessions(state),s=streaks(state),p=progress(gs()),f=fc();return head('Analytics','Actual effort and syllabus coverage, calculated from your records.')+'<div class="grid metrics">'+metric('Lifetime study',hms(total),'All categories')+metric('Avg. active day',hms(active.length?total/active.length:0),'Excludes inactive days')+metric('Longest streak',s.longest+' days','Actual recorded time')+metric('GS pace',p.left+' left',f.end?pretty(f.end):'No projected date')+'</div><div class="grid columns">'+panel('Last 14 days',weeklyChart(14))+panel('Study time by category',tracked().map(c=>'<div class="subjectrow"><span>'+esc(c)+'</span>'+bar(total?sumSessions(state,c)/total*100:0)+'<span class="number">'+hms(sumSessions(state,c))+'</span></div>').join(''),btn('+ Discipline','discipline'))+'</div><div class="spacer"></div>'+panel('Subject completion',subjectBars(state.subjects))+'<div class="spacer"></div>'+panel('Annual study activity',heatmap())}
 function slotInputs(values,prefix='s'){return '<div class="slotgrid">'+DAYS.map((d,i)=>field(d,prefix+i,values[i],'number','min="0" max="10" required')).join('')+'</div>'}
 function forecastLabel(f){return f.complete?'Complete':f.end?pretty(f.end):'No available slots'}
 function applyWeekly(s,slots){
@@ -208,15 +216,97 @@ const subject=id=>state.subjects.find(s=>s.id===id);
 const titleRequired=x=>{const t=x.trim();if(!t)throw new Error('Please enter a name.');return t}
 function markLecture(id,done){mutate(()=>{const {l}=findLecture(id);if(l){l.done=done;l.date=done?today():null}})}
 function routineSlots(d){const a=DAYS.map((_,i)=>Number(d['s'+i]));if(a.some(n=>n*state.settings.minutes/60>state.settings.dailyHours))toast('Some lecture targets exceed your daily study-hour goal. Forecast assumes these slots are achievable.');return a}
-function taskDialog(t){modal(t?'Edit task':'New task',field('Task title','title',t?.title||'','text','required maxlength="300"')+select('Category','category',['UPSC','CAT','Other'],t?.category||'UPSC')+field('Due date','date',t?.date||today(),'date','required'),d=>mutate(s=>{const x={id:t?.id||uid(),title:titleRequired(d.title),category:d.category,date:d.date,done:t?.done||false};if(t)s.tasks=s.tasks.map(a=>a.id===t.id?x:a);else s.tasks.push(x)}))}
-function sessionDialog(x,date,category=''){let n=x?.seconds||0;modal(x?'Edit study log':'Manually log '+(category||'study'),(category?'<input type="hidden" name="category" value="'+esc(category)+'">':select('Category','category',['UPSC','CAT','Other'],x?.category||'UPSC'))+field('Activity','label',x?.label||'Study','text','required maxlength="300"')+field('Study date','date',x?.date||date||today(),'date','required max="'+today()+'"')+'<div class="formgrid">'+field('Hours','h',Math.floor(n/3600),'number','min="0" max="168" required')+field('Minutes','m',Math.floor(n/60)%60,'number','min="0" max="59" required')+field('Seconds','s',n%60,'number','min="0" max="59" required')+'</div><p class="note">Record only time not already included in another session. Editing a timed session replaces its date allocation with this manual entry.</p>',d=>{const seconds=Number(d.h)*3600+Number(d.m)*60+Number(d.s);if(seconds<=0||seconds>604800)throw new Error('Enter a positive duration of at most 168 hours.');mutate(s=>{const y={id:x?.id||uid(),category:category||d.category,label:titleRequired(d.label),date:d.date,seconds};if(x)s.sessions=s.sessions.map(a=>a.id===x.id?y:a);else s.sessions.push(y)})})}
+function sessionDialog(x,date,category=''){let n=x?.seconds||0;modal(x?'Edit study log':'Manually log '+(category||'study'),(category?'<input type="hidden" name="category" value="'+esc(category)+'">':select('Category','category',categories(),x?.category||'UPSC'))+field('Activity','label',x?.label||'Study','text','required maxlength="300"')+field('Study date','date',x?.date||date||today(),'date','required max="'+today()+'"')+'<div class="formgrid">'+field('Hours','h',Math.floor(n/3600),'number','min="0" max="168" required')+field('Minutes','m',Math.floor(n/60)%60,'number','min="0" max="59" required')+field('Seconds','s',n%60,'number','min="0" max="59" required')+'</div><p class="note">Record only time not already included in another session. Changing the date or duration of a timed session replaces its date allocation with this manual entry.</p>',d=>{const seconds=Number(d.h)*3600+Number(d.m)*60+Number(d.s);if(seconds<=0||seconds>604800)throw new Error('Enter a positive duration of at most 168 hours.');mutate(s=>{const y={id:x?.id||uid(),category:category||d.category,label:titleRequired(d.label),date:d.date,seconds};if(x?.parts&&x.date===d.date&&seconds===n)y.parts=x.parts;if(x)s.sessions=s.sessions.map(a=>a.id===x.id?y:a);else s.sessions.push(y)})})}
 function phaseDialog(p){modal(p?'Edit date range':'Add date range',field('Start','start',p?.start||today(),'date','required')+field('End','end',p?.end||today(),'date','required')+slotInputs(p?.slots||state.settings.base),d=>{if(d.end<d.start)throw new Error('End date must follow start date.');mutate(s=>{const a={id:p?.id||uid(),start:d.start,end:d.end,slots:routineSlots(d)};if(p)s.settings.phases=s.settings.phases.map(x=>x.id===p.id?a:x);else s.settings.phases.push(a)})})}
+const categories=()=>['UPSC','CAT',...(state.disciplines??[])];
+const tracked=()=>categories().concat(state.sessions.some(x=>x.category==='Other')?['Other']:[]);
+function addDiscipline(){
+ modal('Add discipline',field('Name','name','','text','required maxlength="60" placeholder="Newspaper reading"'),d=>{
+  const n=titleRequired(d.name);
+  if(!validName(n)||categories().some(x=>x.toLowerCase()===n.toLowerCase()))throw new Error('Choose a unique discipline name.');
+  mutate(s=>(s.disciplines??=[]).push(n));
+ });
+}
+function editCatPlan(){
+ const c=catPlan(state);
+ modal('CAT lecture schedule',field('Start date','start',c.start,'date','required')+
+  field('Minutes per lecture','minutes',c.minutes,'number','min="1" max="1440" required')+
+  '<p>Maximum lectures per day · 0 for a day off</p>'+slotInputs(c.base),d=>{
+   const base=DAYS.map((_,i)=>+d['s'+i]);
+   if(base.some(n=>n*d.minutes>1440))throw new Error('Daily lectures exceed 24 hours.');
+   mutate(s=>s.catPlan={start:d.start,minutes:+d.minutes,base});
+  });
+}
+function testPanel(cat){
+ const list=results(state,cat);
+ const rows=list.map(x=>{
+  const change=x.delta===null?'First result':(x.delta>0?'+':'')+Number(x.delta.toFixed(2))+(x.max?' percentage points':' marks');
+  const detail=x.max?'/'+x.max+' · '+pct(100*x.score/x.max):' marks · '+x.percentile+'%ile · Q '+x.quant+' / VARC '+x.varc+' / DILR '+x.dilr;
+  return '<div class="listitem"><div class="grow"><strong>'+esc(x.exam+' · '+(x.section||'Full mock'))+'</strong><div>'+esc(x.name)+' · '+pretty(x.date)+'</div><div>'+Number(x.score.toFixed(2))+detail+'</div><div class="small muted">'+change+'</div></div>'+btn('Edit','mock-edit',x.id)+btn('Delete','mock-delete',x.id)+'</div>';
+ }).join('');
+ return panel('Test results','<p class="small muted">Change from the previous test in the same exam and section.</p>'+(rows||empty('No results yet.')),
+  btn('+ Mock',cat?'mock-new':'upsc-test')+btn('+ Sectional','sectional',cat?'CAT':'UPSC'));
+}
+function scoreDialog(cat,sectional,x){
+ modal((x?'Edit ':'Record ')+(sectional?'sectional test':'mock test'),
+  (cat?'':select('UPSC exam','exam',['Prelims','Mains'],x?.exam))+
+  (sectional?(cat?select('Section','section',['Quant','VARC','DILR'],x?.section):field('Section or paper','section',x?.section,'text','required maxlength="100" placeholder="GS II"')):'')+
+  field('Test name','name',x?.name,'text','required maxlength="200"')+
+  field('Date','date',x?.date??today(),'date','required max="'+today()+'"')+
+  field('Marks earned','score',x?.score,'number','required step="any"')+
+  field('Maximum marks','max',x?.max,'number','required min="0.01" step="any"'),d=>{
+   if(+d.score>+d.max)throw new Error('Score exceeds maximum marks.');
+   const row={id:x?.id??uid(),exam:cat?'CAT':d.exam,section:sectional?titleRequired(d.section):'',name:titleRequired(d.name),date:d.date,score:+d.score,max:+d.max};
+   mutate(s=>{if(x)Object.assign(x,row);else s.mocks.push(row)});
+  });
+}
+let routineDay=today();
+function routine(){
+ return head('Daily routine','India time · Personal activities stay separate from study totals.',
+  btn('‹','routine-day','-1')+btn(pretty(routineDay),'routine-date')+btn('›','routine-day','1')+btn('Today','routine-day','0'))+
+  '<div id="routine-body">'+routineBody()+'</div>';
+}
+function routineBody(){
+ const {planned,actual,total,matched}=routineData(state,routineDay);
+ const row=b=>{
+  const detail=b.category==='Personal'?b.label:b.category+' · '+b.label;
+  const actions=b.live?'Active timer':b.session?btn('Edit log','routine-log',b.session)+btn('Delete','session-delete',b.session):btn('Edit','block-edit',b.id)+btn('Delete','block-delete',b.id);
+  return '<div class="listitem"><div class="grow"><strong>'+esc(detail)+'</strong><div>'+hms(b.start)+' – '+hms(b.end)+'</div><div class="small muted">'+hms(b.end-b.start)+(b.plan?' · '+pct(100*b.hit/(b.end-b.start))+' matched':'')+'</div></div>'+actions+'</div>';
+ };
+ return panel('Routine accuracy','<div class="bigforecast">'+(total?pct(100*matched/total):'No plan yet')+'</div>'+bar(total?100*matched/total:0)+
+  '<p>'+hms(matched)+' of '+hms(total)+' planned time matched</p><p class="small muted">Study matches by discipline, personal activities by name. Only overlapping time counts. Logs without clock times are excluded.</p>',btn('+ Discipline','discipline'))+
+  '<div class="spacer"></div><div class="grid columns">'+
+  panel('Planned',planned.map(row).join('')||empty('Add a time block or copy a previous day.'),btn('Copy day','copy-day')+btn('+ Plan','block','plan','primary'))+
+  panel('Actual',actual.map(row).join('')||empty('Start a timer or enter what you did.'),btn('+ Actual','block','actual','primary'))+'</div>';
+}
+function blockDialog(plan,x){
+ const seconds=t=>t.split(':').reduce((n,v,i)=>n+Number(v)*[3600,60,1][i],0);
+ modal(plan?'Planned activity':'Actual activity',
+  select('Discipline or personal time','category',[...categories(),'Personal'],x?.category)+
+  field('Activity','label',x?.label,'text','required maxlength="300"')+
+  field('From','start',hms(x?.start??28800),'time','required step="1"')+
+  field('Until (00:00 for end of day)','end',hms((x?.end??32400)%86400),'time','required step="1"')+
+  (plan?'':'<p class="note">Study entries also appear in Study Logs. Personal entries only appear here.</p>'),d=>{
+   const start=seconds(d.start),end=seconds(d.end)||86400,date=routineDay,label=titleRequired(d.label);
+   if(end<=start)throw new Error('Choose a later end time. Split overnight entries at midnight.');
+   const data=routineData(state,date);
+   if((plan?data.planned:data.actual).some(b=>(!x||(b.id??b.session)!==x.id)&&b.start<end&&start<b.end))throw new Error('This overlaps another activity.');
+   if(!plan&&Date.parse(date+'T00:00:00+05:30')+end*1000>Date.now())throw new Error('Enter actual time after the activity ends.');
+   mutate(s=>{
+    if(x?.session)s.sessions=s.sessions.filter(b=>b.id!==x.id);
+    else if(x)s.blocks=s.blocks.filter(b=>b.id!==x.id);
+    const id=x?.id??uid(),category=d.category;
+    if(plan||category==='Personal')(s.blocks??=[]).push({id,date,category,label,start,end,plan});
+    else s.sessions.push({id,date,category,label,seconds:end-start,parts:[{date,start,seconds:end-start}]});
+   });
+  });
+}
 function mockDialog(x){modal(x?'Edit mock result':'Record CAT mock',field('Mock name','name',x?.name||'','text','required maxlength="200"')+field('Date','date',x?.date||today(),'date','required max="'+today()+'"')+'<div class="formgrid">'+field('Quant score','quant',x?.quant??0,'number','step="any" required')+field('VARC score','varc',x?.varc??0,'number','step="any" required')+field('DILR score','dilr',x?.dilr??0,'number','step="any" required')+field('Overall percentile','percentile',x?.percentile??0,'number','min="0" max="100" step=".01" required')+'</div>',d=>mutate(s=>{const m={id:x?.id||uid(),name:titleRequired(d.name),date:d.date,quant:Number(d.quant),varc:Number(d.varc),dilr:Number(d.dilr),percentile:Number(d.percentile)};if(x)s.mocks=s.mocks.map(a=>a.id===x.id?m:a);else s.mocks.push(m)}))}
 function download(filename,contents,type){const url=URL.createObjectURL(new Blob([contents],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function updateTimer(){document.querySelectorAll('[data-timer]').forEach(e=>e.textContent=hms(timerSeconds(scopedTimer(state.timer,e.dataset.timer))))}
-setInterval(updateTimer,1000);
+setInterval(()=>{updateTimer();if(state.timer?.runningSince&&path()==='routine'&&$('#routine-body'))$('#routine-body').innerHTML=routineBody()},1000);
 document.addEventListener('toggle',e=>{if(e.target.matches('details[data-subject]')){if(e.target.open)openSubjects.add(e.target.dataset.subject);else openSubjects.delete(e.target.dataset.subject)}},true);
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.change==='lecture')markLecture(t.dataset.id,t.checked);if(t.dataset.change==='task')mutate(s=>{s.tasks.find(x=>x.id===t.dataset.id).done=t.checked})});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.change==='lecture')markLecture(t.dataset.id,t.checked)});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-action],button[data-page]');
  if(b?.dataset.action==='account'){toggleProfile($('#profile-actions').hidden);return}
@@ -236,9 +326,30 @@ document.addEventListener('click',async e=>{
  if(!['local','cloud'].includes(mode))return;
  if(a.startsWith('go-')){location.hash=a.slice(3);return}
  switch(a){
+ case 'discipline':addDiscipline();break;
+ case 'cat-plan':editCatPlan();break;
+ case 'calendar-routine':routineDay=selected;location.hash='routine';break;
+ case 'routine-day':routineDay=+id?addDays(routineDay,+id):today();render();break;
+ case 'routine-date':modal('View routine',field('Day','date',routineDay,'date','required'),d=>{routineDay=d.date;render()},'View');break;
+ case 'copy-day':modal('Copy plan',field('Copy from','date',addDays(routineDay,-1),'date','required'),d=>{
+  const rows=(state.blocks??[]).filter(b=>b.plan&&b.date===d.date);
+  if(!rows.length)throw new Error('No plan on that day.');
+  if(state.blocks.some(b=>b.plan&&b.date===routineDay)&&!confirm('Replace this day’s plan?'))return false;
+  mutate(s=>s.blocks=s.blocks.filter(b=>!b.plan||b.date!==routineDay).concat(rows.map(b=>({...b,date:routineDay,id:uid()}))));
+ });break;
+ case 'routine-log':{
+  const x=state.sessions.find(s=>s.id===id);
+  if(x.parts.length===1)blockDialog(false,{...x,start:x.parts[0].start,end:x.parts[0].start+x.seconds,session:id});
+  else sessionDialog(x);
+  break;
+ }
+ case 'block':blockDialog(id==='plan');break;
+ case 'block-edit':{const b=state.blocks.find(b=>b.id===id);blockDialog(b.plan,b);break}
+ case 'block-delete':if(confirm('Delete this activity?'))mutate(s=>s.blocks=s.blocks.filter(b=>b.id!==id));break;
+ case 'upsc-test':scoreDialog(false,false);break;
+ case 'sectional':scoreDialog(id==='CAT',true);break;
  case 'time-refresh':await refreshClasses();break;
  case 'group':group=id;render();break;
- case 'filter':filter=id;render();break;
  case 'log-filter':logFilter=id;render();break;
  case 'select-date':selected=id;render();break;
  case 'heat-date':selected=id;month=id.slice(0,7);location.hash='calendar';render();break;
@@ -252,9 +363,6 @@ document.addEventListener('click',async e=>{
  case 'lecture-edit':{const {l}=findLecture(id);modal('Edit lecture',field('Title','title',l.title,'text','required maxlength="200"')+field('Completion date (optional)','date',l.date||'','date','max="'+today()+'"'),d=>mutate(()=>{l.title=titleRequired(d.title);l.date=d.date||null;if(d.date)l.done=true}));break}
  case 'lecture-delete':if(confirm('Remove this lecture?'))mutate(()=>{const {s}=findLecture(id);s.items=s.items.filter(x=>x.id!==id)});break;
  case 'lecture-done':markLecture(id,true);break;
- case 'task-new':taskDialog();break;
- case 'task-edit':taskDialog(state.tasks.find(x=>x.id===id));break;
- case 'task-delete':if(confirm('Delete this task?'))mutate(s=>s.tasks=s.tasks.filter(x=>x.id!==id));break;
  case 'manual':sessionDialog(null,id);break;
  case 'manual-category':sessionDialog(null,'',id);break;
  case 'upsc-target':modal('Edit UPSC target',field('GS syllabus deadline','target',state.settings.target,'date','required')+field('UPSC exam date (optional)','upscDate',state.settings.upscDate,'date'),d=>mutate(s=>{s.settings.target=d.target;s.settings.upscDate=d.upscDate}));break;
@@ -271,7 +379,7 @@ document.addEventListener('click',async e=>{
  case 'timer-open':
   if(state.timer){location.hash='dashboard';break}
   if(id==='UPSC'||id==='CAT'){startTimer(id,'Study');break}
-  modal('Start study session',select('Category','category',['UPSC','CAT','Other'],'UPSC')+field('Activity','label','Lecture / practice','text','required maxlength="300"'),d=>startTimer(d.category,d.label),'Start');
+  modal('Start study session',select('Category','category',categories(),'UPSC')+field('Activity','label','Lecture / practice','text','required maxlength="300"'),d=>startTimer(d.category,d.label),'Start');
   break;
  case 'pause':if(scopedTimer(state.timer,id))mutate(s=>stopSegment(s.timer));break;
  case 'resume':if(scopedTimer(state.timer,id))mutate(s=>{if(!s.timer.runningSince)s.timer.runningSince=Date.now()});break;
@@ -285,7 +393,7 @@ document.addEventListener('click',async e=>{
  case 'override-delete':mutate(s=>s.settings.overrides=s.settings.overrides.filter(x=>x.date!==id));break;
  case 'whatif':modal('What-if forecast','<p class="note">Preview a fixed schedule that replaces all future phases and overrides, without saving.</p>'+slotInputs(state.settings.base)+'<div id="whatifresult" class="bigforecast"></div>',d=>{const copy=structuredClone(state);copy.settings.base=routineSlots(d);copy.settings.phases=[];copy.settings.overrides=[];const f=forecast(copy);$('#whatifresult').textContent='Projected finish: '+forecastLabel(f);return false},'Calculate');break;
  case 'mock-new':mockDialog();break;
- case 'mock-edit':mockDialog(state.mocks.find(x=>x.id===id));break;
+ case 'mock-edit':{const x=state.mocks.find(x=>x.id===id);if(x.exam)scoreDialog(x.exam==='CAT',!!x.section,x);else mockDialog(x);break}
  case 'mock-delete':if(confirm('Delete this mock result?'))mutate(s=>s.mocks=s.mocks.filter(x=>x.id!==id));break;
  case 'export':download('project-2028-'+today()+'.backup.json',JSON.stringify(state,null,2),'application/json');break;
  case 'clear-draft':if(oldDraft&&confirm('Have you exported the old unsynced draft? Continue with server data and remove the draft from this browser?')){localStorage.removeItem(DRAFT);oldDraft=false;locked=false;if(state.catSyllabusSeeded!==true)mutate(s=>upgradeCatSyllabus(s));else render()}break;
