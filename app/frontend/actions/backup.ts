@@ -20,6 +20,7 @@ export function backupAction(a: string, id: string): boolean {
         )
       ) {
         localStorage.removeItem(DRAFT);
+        localStorage.removeItem(DRAFT + ".locked");
         store.oldDraft = false;
         store.locked = false;
         if (store.state.catSyllabusSeeded !== true)

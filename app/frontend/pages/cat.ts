@@ -1,3 +1,4 @@
+import { practice } from "../components/practice";
 import { todayLectures } from "../components/lecturePlans";
 import { store, today } from "../store";
 import { head, btn } from "../utils/ui";
@@ -16,7 +17,7 @@ export function cat() {
     head(
       "CAT preparation",
       store.timeEnabled && store.classes.length
-        ? "CAT 2027 · TIME schedule in Calendar"
+        ? "CAT 2027 · TIME coaching schedule · IST"
         : "CAT 2027 · TIME coaching, weekdays " +
             (store.state.settings.coachingStart || "17:00") +
             "–" +
@@ -33,6 +34,7 @@ export function cat() {
     timerPanel("CAT") +
     catTargets() +
     testPanel(true) +
+    practice() +
     "</div></div>"
   );
 }

@@ -1,3 +1,8 @@
+import { copyFile } from "node:fs/promises";
+await copyFile(
+  "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
+  "public/inter.woff2",
+);
 import { build, context } from "esbuild";
 const watch = process.argv.includes("--watch");
 const targets = [

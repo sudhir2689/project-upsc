@@ -59,7 +59,11 @@ export function weekPlanner(group: string) {
   const overflow = [
     ...new Set(rows.map((r) => r.date).filter((d) => d && d > last)),
   ].sort();
-  const days = [...dates, ...overflow]
+  const days = [
+    ...new Set(rows.filter((r) => r.date && r.date < day).map((r) => r.date)),
+    ...dates,
+    ...overflow,
+  ]
     .map((date) => {
       const selected = rows.filter((x) => x.date === date);
       return (
@@ -85,7 +89,7 @@ export function weekPlanner(group: string) {
     '">' +
     panel(
       nameOf(group) + " · next 7 days",
-      '<p class="note">Mark lectures complete in the syllabus. Each missed day shifts this plan forward one day.</p>' +
+      '<p class="note">Mark lectures complete in the syllabus. Missed lectures fill free slots in date order. Increase capacity if a lecture stays overdue.</p>' +
         days,
     ) +
     "</div>"

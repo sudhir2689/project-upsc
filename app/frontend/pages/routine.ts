@@ -1,3 +1,5 @@
+import { tasks } from "../components/focus";
+import { addDays, weekday } from "../../shared/utils/dates";
 import {
   head,
   btn,
@@ -16,6 +18,8 @@ import { routineData } from "../../shared/utils/routine";
 import { modal } from "../components/modal";
 import { categories } from "../components/logs";
 import { mutate } from "../services/workspace";
+import { classesOn } from "../services/schedule";
+import { classRow } from "../components/schedule";
 export function routine() {
   return (
     head(
@@ -25,6 +29,11 @@ export function routine() {
         btn(pretty(store.routineDay), "routine-date") +
         btn("›", "routine-day", "1") +
         btn("Today", "routine-day", "0"),
+    ) +
+    panel(
+      "Tasks",
+      tasks(store.routineDay),
+      btn("+ Task", "task-new", store.routineDay),
     ) +
     '<div id="routine-body">' +
     routineBody() +
@@ -62,6 +71,17 @@ export function routineBody() {
       "</div>"
     );
   };
+  const day = store.routineDay;
+  const schedule = planned.map((b) => ({ start: b.start, html: row(b) }));
+  if (store.timeEnabled) {
+    for (const c of classesOn(day)) {
+      schedule.push({
+        start: c.startDate < day ? 0 : (c.minute - 15) * 60,
+        html: classRow(c, day, true),
+      });
+    }
+    schedule.sort((a, b) => a.start - b.start);
+  }
   return (
     panel(
       "Routine accuracy",
@@ -79,7 +99,7 @@ export function routineBody() {
     '<div class="spacer"></div><div class="grid columns">' +
     panel(
       "Planned",
-      planned.map(row).join("") ||
+      schedule.map((item) => item.html).join("") ||
         empty("Add a time block or copy a previous day."),
       btn("Copy day", "copy-day") + btn("+ Plan", "block", "plan", "primary"),
     ) +
@@ -118,7 +138,21 @@ export function blockDialog(plan, x?) {
         'required step="1"',
       ) +
       (plan
-        ? ""
+        ? x
+          ? ""
+          : select(
+              "Repeat",
+              "repeat",
+              ["Once", "Daily", "Weekdays", "Weekly"],
+              "Once",
+            ) +
+            field(
+              "Occurrences",
+              "count",
+              7,
+              "number",
+              'required min="1" max="365"',
+            )
         : '<p class="note">Study entries also appear in Study Logs. Personal entries only appear here.</p>'),
     (d) => {
       const start = seconds(d.start),
@@ -144,21 +178,40 @@ export function blockDialog(plan, x?) {
         Date.parse(date + "T00:00:00+05:30") + end * 1000 > Date.now()
       )
         throw new Error("Enter actual time after the activity ends.");
+      const dates = [date];
+      if (plan && !x && d.repeat && d.repeat !== "Once") {
+        if (d.repeat === "Weekdays" && weekday(date) > 4)
+          throw Error("Choose a weekday to start.");
+        while (dates.length < +d.count) {
+          let next = addDays(dates.at(-1), d.repeat === "Weekly" ? 7 : 1);
+          while (d.repeat === "Weekdays" && weekday(next) > 4)
+            next = addDays(next, 1);
+          if (
+            store.state.blocks?.some(
+              (b) =>
+                b.plan && b.date === next && b.start < end && start < b.end,
+            )
+          )
+            throw Error("Overlapping plan on " + pretty(next));
+          dates.push(next);
+        }
+      }
       mutate((s) => {
         if (x?.session) s.sessions = s.sessions.filter((b) => b.id !== x.id);
         else if (x) s.blocks = s.blocks.filter((b) => b.id !== x.id);
         const id = x?.id ?? uid(),
           category = d.category;
         if (plan || category === "Personal")
-          (s.blocks ??= []).push({
-            id,
-            date,
-            category,
-            label,
-            start,
-            end,
-            plan,
-          });
+          for (const date of dates)
+            (s.blocks ??= []).push({
+              id: date === dates[0] ? id : uid(),
+              date,
+              category,
+              label,
+              start,
+              end,
+              plan,
+            });
         else
           s.sessions.push({
             id,

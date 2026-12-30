@@ -1,6 +1,6 @@
 // Install only in the dedicated mailbox. Enable the Advanced Gmail service.
 const sender = 'delhi.dwarka@time4education.com';
-const subject = 'DW-Schedule CAT 27 BATCH-WEEKDAY';
+const subjectTerms = ['schedule','cat','27'];
 function textCell(html) {
   return html.replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ')
     .replace(/&amp;/gi,'&').replace(/&#39;/g,"'").replace(/\s+/g,' ').trim();
@@ -12,7 +12,7 @@ function parseClasses(html, sent) {
     let header = false;
     for (const row of table.split(/<\/table>/i)[0].split(/<\/tr>/i)) {
       const cells = Array.from(row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi),m=>textCell(m[1]));
-      if (cells.join('|').toUpperCase()==='DATE|TOPIC|HO|FM|TIME') {header=true;continue}
+      if (['DATE|TOPIC|HO|FM|TIME','DATE|TOPIC|MAT|FM|BATCH TIME'].includes(cells.join('|').toUpperCase())) {header=true;continue}
       if (!header || !cells.length) continue;
       const [day,topic,,,time] = cells;
       const d = day.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat),?\s*(\d{1,2})\s+([a-z]{3})(?:\s+(\d{4}))?$/i);
@@ -37,16 +37,26 @@ function parseClasses(html, sent) {
 
 function htmlBody(part) {
   if (part.filename) return '';
-  if (part.mimeType==='text/html' && part.body.data)
-    return Utilities.newBlob(Utilities.base64DecodeWebSafe(part.body.data)).getDataAsString('UTF-8');
+  const data = part.body && part.body.data;
+  if (part.mimeType==='text/html' && data) {
+    // Apps Script can supply decoded bytes instead of the REST base64url string.
+    if (typeof data!=='string') return Utilities.newBlob(data).getDataAsString('UTF-8');
+    if (/<table\b/i.test(data)) return data;
+    const encoded = data.replace(/\s/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+    const padded = encoded.padEnd(Math.ceil(encoded.length/4)*4,'=');
+    return Utilities.newBlob(Utilities.base64DecodeWebSafe(padded)).getDataAsString('UTF-8');
+  }
   return (part.parts||[]).map(htmlBody).join('');
 }
 
-function sourceDate(headers, timestamp) {
+// Set TIME_FORWARDER to the personal Gmail address used for manual forwards.
+function sourceDate(headers, timestamp, forwarder) {
   const get = name => (headers.find(h=>h.name.toLowerCase()===name)||{}).value || '';
   const from = get('from').trim().replace(/^.*<([^<>]+)>$/,'$1').toLowerCase();
   const title = get('subject').trim();
-  if (from===sender && title===subject)
+  const words = title.toLowerCase().split(/[^a-z0-9]+/);
+  if (!subjectTerms.every(term=>words.includes(term))) return null;
+  if (from===sender || (forwarder && from===forwarder && /^fwd?:/i.test(title)))
     return Utilities.formatDate(new Date(timestamp),'Asia/Kolkata','yyyy-MM-dd');
   return null;
 }
@@ -61,7 +71,11 @@ function syncTime() {
     return;
   }
   const firstDay = Utilities.formatDate(new Date(start),'Asia/Kolkata','yyyy-MM-dd');
-  const q = 'after:'+Math.floor(start/1000)+' from:'+sender+' subject:"'+subject+'"';
+  const forwarder = (props.getProperty('TIME_FORWARDER')||'').trim().toLowerCase();
+  if (forwarder && !/^[a-z0-9._%+-]+@[a-z0-9.-]+$/.test(forwarder))
+    throw Error('TIME_FORWARDER must be a single email address');
+  const sources = forwarder ? '{from:'+sender+' from:'+forwarder+'}' : 'from:'+sender;
+  const q = 'after:'+Math.floor(start/1000)+' '+sources+' '+subjectTerms.map(term=>'subject:'+term).join(' ');
   let pageToken, imported=0, failed=0;
   do {
     const page = Gmail.Users.Messages.list('me',{q,maxResults:100,pageToken});
@@ -69,12 +83,12 @@ function syncTime() {
       if (props.getProperty('done_'+id)) continue;
       const meta = Gmail.Users.Messages.get('me',id,{format:'metadata',metadataHeaders:['From','Subject']});
       if (!(Number(meta.internalDate)>start)) continue;
-      const sent = sourceDate(meta.payload.headers,Number(meta.internalDate));
+      const sent = sourceDate(meta.payload.headers,Number(meta.internalDate),forwarder);
       if (!sent) continue;
-      const html = htmlBody(Gmail.Users.Messages.get('me',id,{format:'full'}).payload);
+      const payload = Gmail.Users.Messages.get('me',id,{format:'full'}).payload;
       let classes;
       try {
-        classes = parseClasses(html,sent).filter(c=>c.date>=firstDay);
+        classes = parseClasses(htmlBody(payload),sent).filter(c=>c.date>=firstDay);
       } catch (e) {console.warn(id+' '+e.message); failed++;continue}
       const record = JSON.stringify({sent,received:Number(meta.internalDate),classes});
       props.setProperty('done_'+id,record);

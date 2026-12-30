@@ -1,3 +1,24 @@
+import { reconcile } from "../../shared/utils/merge";
+const CACHE = "project2028.tab";
+let base;
+function remember(state, revision) {
+  base = structuredClone(state);
+  try {
+    sessionStorage.setItem(CACHE, JSON.stringify({ state, revision }));
+  } catch {}
+}
+export function forget() {
+  try {
+    sessionStorage.removeItem(CACHE);
+  } catch {}
+}
+function cached() {
+  try {
+    return JSON.parse(sessionStorage.getItem(CACHE));
+  } catch {
+    return null;
+  }
+}
 import { rolledAssignments } from "../../shared/utils/lecturePlans";
 import { validateState } from "../../shared/models/validation";
 import { KEY, store, DRAFT, today } from "../store";
@@ -33,7 +54,19 @@ export async function load() {
     return;
   }
   try {
-    const x = await api();
+    const previous = cached();
+    let x;
+    try {
+      x = await api();
+    } catch (e) {
+      if (e.status === 401) {
+        forget();
+        throw e;
+      }
+      if (!previous || (e.status && e.status < 500)) throw e;
+      x = previous;
+      toast("Working offline in this tab. Changes will sync when connected.");
+    }
     store.state = validateState(x.state);
     store.rev = x.revision;
     store.mode = "cloud";
@@ -42,9 +75,29 @@ export async function load() {
       void refreshClasses();
     }
     if (localStorage.getItem(DRAFT)) {
-      store.locked = true;
-      store.oldDraft = true;
-      toast("Unsynced draft found. Export it from Settings before continuing.");
+      try {
+        if (!previous || localStorage.getItem(DRAFT + ".locked")) throw Error();
+        store.state = validateState(
+          reconcile(
+            previous.state,
+            validateState(JSON.parse(localStorage.getItem(DRAFT))),
+            x.state,
+          ),
+        );
+        store.dirty = true;
+      } catch {
+        localStorage.setItem(DRAFT + ".locked", "1");
+        store.locked = true;
+        store.oldDraft = true;
+        toast(
+          "Unsynced draft found. Export it from Settings before continuing.",
+        );
+      }
+    }
+    if (!store.locked) remember(x.state, x.revision);
+    if (store.dirty) {
+      localSave(DRAFT);
+      void sync();
     }
     if (!store.locked && store.state.catSyllabusSeeded !== true)
       mutate((s) => upgradeCatSyllabus(s));
@@ -112,19 +165,32 @@ export async function sync() {
     return;
   store.saving = true;
   storage();
+  let retry = false;
   const snap = structuredClone(store.state);
   store.dirty = false;
   try {
     const x = await api("PUT", { state: snap, revision: store.rev });
     store.rev = x.revision;
+    remember(snap, x.revision);
     if (!store.dirty) localStorage.removeItem(DRAFT);
   } catch (e) {
     store.dirty = true;
     if (e.status === 409) {
-      store.locked = true;
-      toast(
-        "Another device changed the workspace. Export your changes before reloading.",
-      );
+      try {
+        const latest = await api();
+        if (latest.revision <= store.rev) throw Error();
+        store.state = validateState(reconcile(base, store.state, latest.state));
+        store.forecastCache = null;
+        store.rev = latest.revision;
+        remember(latest.state, store.rev);
+        localSave(DRAFT);
+        render();
+        retry = true;
+      } catch {
+        localStorage.setItem(DRAFT + ".locked", "1");
+        store.locked = true;
+        toast("Competing edits. Export your changes before reloading.");
+      }
     } else
       toast(
         "Cloud save failed. Draft kept on this device. Retry when connected.",
@@ -135,7 +201,7 @@ export async function sync() {
     if (
       store.dirty &&
       !store.locked &&
-      JSON.stringify(snap) !== JSON.stringify(store.state)
+      (retry || JSON.stringify(snap) !== JSON.stringify(store.state))
     )
       void sync();
   }

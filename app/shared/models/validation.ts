@@ -19,6 +19,7 @@ export function validateState(s) {
       (p.start === undefined || num(p.start, 0, 86400 - p.seconds));
   if (
     !s ||
+    (s.courseMode !== undefined && typeof s.courseMode !== "boolean") ||
     s.schema !== 1 ||
     (s.catSyllabusSeeded !== undefined &&
       typeof s.catSyllabusSeeded !== "boolean") ||
@@ -48,6 +49,9 @@ export function validateState(s) {
       id(l.id);
       lectures.add(l.id);
       if (
+        (l.notes !== undefined && typeof l.notes !== "boolean") ||
+        (l.pyq !== undefined && typeof l.pyq !== "boolean") ||
+        (l.reviews !== undefined && !num(l.reviews, 0, 3)) ||
         !str(l.title) ||
         !l.title ||
         typeof l.done !== "boolean" ||
@@ -116,6 +120,23 @@ export function validateState(s) {
   }
   for (const x of s.mocks) {
     id(x.id);
+    if (!arr(x.practice ?? [], 2000)) fail();
+    for (const r of x.practice ?? []) {
+      id(r.id);
+      if (
+        (x.exam && x.exam !== "CAT") ||
+        !["Quant", "VARC", "DILR"].includes(r.section) ||
+        (x.section && r.section !== x.section) ||
+        !str(r.topic, 100) ||
+        !r.topic ||
+        !num(r.attempts, 1, 500) ||
+        !num(r.correct, 0, r.attempts) ||
+        !num(r.minutes, 0, 1440) ||
+        !str(r.error, 500) ||
+        typeof r.done !== "boolean"
+      )
+        fail();
+    }
     if (x.exam !== undefined) {
       if (
         !["CAT", "Prelims", "Mains"].includes(x.exam) ||

@@ -48,7 +48,7 @@ export function startTimer(category, label) {
 export function timerPanel(category = "") {
   const t = scopedTimer(store.state.timer, category),
     blocked = Boolean(store.state.timer && !t);
-  const title = category ? category + " timer" : "Overall study timer";
+  const title = category ? category + " timer" : "Focus timer";
   const totals = dailyTotals(store.state)[today()] || {
     total: 0,
     UPSC: 0,

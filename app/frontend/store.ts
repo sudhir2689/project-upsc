@@ -30,6 +30,7 @@ type InitialState = ReturnType<typeof seed>;
 type WorkspaceState = InitialState & {
   lectureAssignments?: Assignment[];
   settings: InitialState["settings"] & { weeklyFrom?: string };
+  courseMode?: boolean;
   disciplines?: string[];
   blocks?: Array<{
     id: string;

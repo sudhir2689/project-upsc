@@ -1,9 +1,9 @@
+import { tasks } from "../components/focus";
 import { dailyTotals, streaks } from "../../shared/utils/sessions";
 import { weekday, hms, pretty, DAYS, hours } from "../../shared/utils/dates";
 import { head, btn, metric, panel, bar, esc, empty } from "../utils/ui";
 import { today, store } from "../store";
-import { classesOn } from "../services/schedule";
-import { timePanel } from "../components/schedule";
+
 import { heatmap } from "../components/charts";
 export function calendar() {
   const totals = dailyTotals(store.state),
@@ -64,8 +64,8 @@ export function calendar() {
             (sec ? "level" + Math.min(5, Math.ceil(sec / 7200)) : "") +
             '"><span class="daydate">' +
             (i + 1) +
-            (classesOn(key).length
-              ? '<span title="TIME coaching" aria-label="TIME coaching"> •</span>'
+            (store.state.tasks.some((t) => t.date === key && !t.done)
+              ? '<span aria-label="Pending task"> •</span>'
               : "") +
             '</span><span class="daytime">' +
             (sec ? hours(sec) : "—") +
@@ -77,16 +77,15 @@ export function calendar() {
         btn("Today", "today-month") +
         btn("›", "next-month"),
     ) +
-    "<div>" +
-    timePanel(store.selected) +
     panel(
       pretty(store.selected),
       '<div class="bigforecast">' +
         hms(d.total) +
-        '</div><p class="muted">UPSC ' +
-        hms(d.UPSC) +
-        " · CAT " +
-        hms(d.CAT) +
+        '</div><p class="muted">' +
+        Object.entries(d)
+          .filter(([name, v]) => name !== "total" && v > 0)
+          .map(([name, v]) => esc(name) + " " + hms(v))
+          .join(" · ") +
         '</p><div class="spacer"></div>' +
         bar((d.total / (store.state.settings.dailyHours * 3600)) * 100) +
         '<div class="small muted">' +
@@ -115,10 +114,26 @@ export function calendar() {
               .join("")
           : empty("No recorded study on this date.")) +
         '<div class="spacer"></div>' +
+        tasks(store.selected) +
+        btn("+ Task", "task-new", store.selected) +
+        (store.state.blocks ?? [])
+          .filter((b) => b.plan && b.date === store.selected)
+          .sort((a, b) => a.start - b.start)
+          .map(
+            (b) =>
+              "<p>" +
+              hms(b.start) +
+              " – " +
+              hms(b.end) +
+              " · " +
+              esc(b.label) +
+              "</p>",
+          )
+          .join("") +
         btn("View routine", "calendar-routine"),
       btn("Log time", "manual", store.selected),
     ) +
-    '</div></div><div class="spacer"></div>' +
+    '</div><div class="spacer"></div>' +
     panel("Yearly activity · " + store.month.slice(0, 4), heatmap())
   );
 }

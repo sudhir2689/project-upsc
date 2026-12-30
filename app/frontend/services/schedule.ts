@@ -15,7 +15,10 @@ export async function refreshClasses() {
     store.timeError = true;
   } finally {
     store.timeLoading = false;
-    if (store.mode === "cloud" && ["calendar", "cat"].includes(path()))
+    if (
+      store.mode === "cloud" &&
+      ["calendar", "cat", "routine"].includes(path())
+    )
       render();
   }
 }

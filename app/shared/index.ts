@@ -7,3 +7,4 @@ export * from "./utils/coaching";
 export * from "./utils/routine";
 export * from "./utils/results";
 export * from "./utils/lecturePlans";
+export * from "./utils/merge";

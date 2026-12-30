@@ -1,3 +1,4 @@
+import { sectionStats } from "./practice";
 import { results } from "../../shared/utils/results";
 import {
   pct,
@@ -45,6 +46,7 @@ export function testPanel(cat) {
         detail +
         '</div><div class="small muted">' +
         change +
+        (cat ? sectionStats(x) : "") +
         "</div></div>" +
         btn("Edit", "mock-edit", x.id) +
         btn("Delete", "mock-delete", x.id) +
@@ -109,8 +111,10 @@ export function scoreDialog(cat, sectional, x?) {
         max: +d.max,
       };
       mutate((s) => {
-        if (x) Object.assign(x, row);
-        else s.mocks.push(row);
+        if (x) {
+          if (cat) for (const r of x.practice ?? []) r.section = row.section;
+          Object.assign(x, row);
+        } else s.mocks.push(row);
       });
     },
   );
@@ -173,7 +177,8 @@ export function mockDialog(x?) {
           dilr: Number(d.dilr),
           percentile: Number(d.percentile),
         };
-        if (x) s.mocks = s.mocks.map((a) => (a.id === x.id ? m : a));
+        if (x)
+          s.mocks = s.mocks.map((a) => (a.id === x.id ? { ...a, ...m } : a));
         else s.mocks.push(m);
       }),
   );

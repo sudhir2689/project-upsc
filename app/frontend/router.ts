@@ -1,3 +1,5 @@
+import { sidebar } from "./components/sidebar";
+import { courses } from "./pages/courses";
 import { cat } from "./pages/cat";
 import { upsc } from "./pages/upsc";
 import { calendar } from "./pages/calendar";
@@ -27,6 +29,7 @@ export const pageKey = (p) =>
   p === "Overview" ? "dashboard" : p.toLowerCase().replaceAll(" ", "-");
 export function render() {
   const workspace = store.mode === "local" || store.mode === "cloud";
+  $("#nav").hidden = $("#streak").hidden = !workspace;
   $("#account").hidden = !workspace && store.mode !== "unavailable";
   $("#profile-actions").innerHTML =
     (workspace ? '<button data-page="settings">Settings</button>' : "") +
@@ -36,19 +39,7 @@ export function render() {
   document.title =
     "Project 2028 · " +
     (pages.find((p) => pageKey(p) === path()) || "Overview");
-  $("#nav").innerHTML = pages
-    .filter((p) => p !== "Overview" && p !== "Settings")
-    .map(
-      (p) =>
-        '<button data-page="' +
-        pageKey(p) +
-        '" class="' +
-        (pageKey(p) === path() ? "active" : "") +
-        '">' +
-        p +
-        "</button>",
-    )
-    .join("");
+  $("#nav").innerHTML = workspace ? sidebar() : "";
   storage();
   if (!["local", "cloud"].includes(store.mode)) {
     $("#app").innerHTML =
@@ -83,6 +74,7 @@ export function render() {
   $("#streak").textContent = "◇ " + s.current + " day streak";
   const fns = {
     dashboard,
+    courses,
     upsc,
     cat,
     calendar,

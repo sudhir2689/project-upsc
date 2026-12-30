@@ -1,3 +1,5 @@
+import { practiceAction } from "./components/practice";
+import { focusAction } from "./components/focus";
 import { editDay } from "./components/lecturePlans";
 import { routineAction } from "./actions/routine";
 import { subjectsAction } from "./actions/subjects";
@@ -6,8 +8,8 @@ import { planningAction } from "./actions/planning";
 import { resultsAction } from "./actions/results";
 import { backupAction } from "./actions/backup";
 import { store, today } from "./store";
-import { sync, mutate, load } from "./services/workspace";
-import { updateTimer } from "./components/timer";
+import { forget, sync, mutate, load } from "./services/workspace";
+import { startTimer, updateTimer } from "./components/timer";
 import { path, render } from "./navigation";
 import { $, toast } from "./utils/ui";
 import { routineBody } from "./pages/routine";
@@ -28,7 +30,7 @@ window.addEventListener("online", () => void sync());
 let displayedDay = today();
 setInterval(() => {
   if (
-    ["upsc", "cat", "settings"].includes(path()) &&
+    ["dashboard", "upsc", "cat", "settings"].includes(path()) &&
     displayedDay !== today() &&
     !$<HTMLDialogElement>("#modal").open
   ) {
@@ -69,6 +71,10 @@ document.addEventListener("click", async (e) => {
   toggleProfile(false);
   if (!b) return;
   if (b.dataset.page) {
+    if (path() === b.dataset.page) {
+      render();
+      return;
+    }
     location.hash = b.dataset.page;
     return;
   }
@@ -86,6 +92,7 @@ document.addEventListener("click", async (e) => {
     b.disabled = true;
     try {
       await api("POST", { action: "logout" });
+      forget();
       location.reload();
     } catch (err) {
       b.disabled = false;
@@ -98,6 +105,29 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (!["local", "cloud"].includes(store.mode)) return;
+  if (a === "collapse") {
+    localStorage.setItem(
+      "forest.slim",
+      localStorage.getItem("forest.slim") === "1" ? "0" : "1",
+    );
+    render();
+    return;
+  }
+  if (a === "more") {
+    const open = $("#nav").classList.toggle("expanded");
+    b.setAttribute("aria-expanded", String(open));
+    return;
+  }
+  if (a === "course-focus") {
+    if (!store.state.timer) startTimer(id, "Coursework");
+    else toast("Finish your current session first.");
+    location.hash = "dashboard";
+    return;
+  }
+  if (a === "workspace-mode") {
+    mutate((s) => (s.courseMode = !s.courseMode));
+    return;
+  }
   if (a.startsWith("go-")) {
     location.hash = a.slice(3);
     return;
@@ -112,6 +142,7 @@ document.addEventListener("click", async (e) => {
     );
     return;
   }
+  if (focusAction(a, id) || practiceAction(a, id)) return;
   if (routineAction(a, id)) return;
   if (subjectsAction(a, id)) return;
   if (studyAction(a, id)) return;
