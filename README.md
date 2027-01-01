@@ -56,7 +56,7 @@ Select Switch to coursework on Today to replace exam targets with your assignmen
 
 Overview prioritizes dated tasks, due reviews and assigned lectures. Missed lectures fill spare slots within each discipline. Weekly pace compares logged time against planned study blocks or the daily goal, Monday through Sunday in India. Behind means prior days' targets remain unmet. Ahead means today's cumulative target is exceeded.
 
-Use Routine for repeating tasks and blocks. Split overnight sleep at midnight. Calendar shows planned blocks by day. UPSC tracks notes and PYQs independently and schedules in-app reviews 1, 7 and 30 days after completion. Add Sociology lectures for its separate forecast. In CAT, add topic breakdowns under each result. Accuracy below 60% flags a weakness and 80% or more a strength.
+Use Today or Calendar for repeating tasks and Routine for time blocks. Split overnight sleep at midnight. Calendar shows planned blocks by day. UPSC tracks notes and PYQs independently and schedules in-app reviews 1, 7 and 30 days after completion. Add Sociology lectures for its separate forecast. In CAT, add topic breakdowns under each result. Accuracy below 60% flags a weakness and 80% or more a strength.
 
 ## Galaxy S25
 

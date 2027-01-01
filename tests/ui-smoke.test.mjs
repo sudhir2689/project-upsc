@@ -116,6 +116,7 @@ test('all seven workspace views plus dashboard render from seeded data',async()=
   const block={category:'Newspaper',label:'Editorial',start:'07:00',end:'08:00'};
   await click('block','plan');submit(block);
   await click('block','actual');submit({...block,start:'07:30'});
+  assert.doesNotMatch(navigate("routine"), /<h2>Tasks<|task-new/);
   assert.match(navigate('routine'),/50.0% matched/);
   assert.match(navigate('analytics'),/00:30:00/);
   await click('routine-log',read().sessions.at(-1).id);submit(block);

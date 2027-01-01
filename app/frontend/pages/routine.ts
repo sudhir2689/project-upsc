@@ -1,4 +1,3 @@
-import { tasks } from "../components/focus";
 import { addDays, weekday } from "../../shared/utils/dates";
 import {
   head,
@@ -29,11 +28,6 @@ export function routine() {
         btn(pretty(store.routineDay), "routine-date") +
         btn("›", "routine-day", "1") +
         btn("Today", "routine-day", "0"),
-    ) +
-    panel(
-      "Tasks",
-      tasks(store.routineDay),
-      btn("+ Task", "task-new", store.routineDay),
     ) +
     '<div id="routine-body">' +
     routineBody() +
