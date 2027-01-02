@@ -108,3 +108,8 @@ test('multipart HTML handles decoded Gmail bytes and base64url strings',()=>{
    ]}),html);
  }
 });
+test('January 5 MAT and TIME header with dotted PM start',()=>{
+ const html=table('Tue, 5 Jan','-5.15PM').replace('>HO<','>MAT<').replace('OMET Question','DI Question');
+ const [row]=context.parseClasses(html,'2027-01-02');
+ assert.deepEqual(coachingBlock(row),{date:'2027-01-05',minute:1035,topic:'DI Question Types',scheduled:'17:15',startDate:'2027-01-05',endDate:'2027-01-05',start:'17:00',end:'20:15'});
+});

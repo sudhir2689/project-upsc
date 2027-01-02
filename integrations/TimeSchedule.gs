@@ -12,7 +12,7 @@ function parseClasses(html, sent) {
     let header = false;
     for (const row of table.split(/<\/table>/i)[0].split(/<\/tr>/i)) {
       const cells = Array.from(row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi),m=>textCell(m[1]));
-      if (['DATE|TOPIC|HO|FM|TIME','DATE|TOPIC|MAT|FM|BATCH TIME'].includes(cells.join('|').toUpperCase())) {header=true;continue}
+      if (/^DATE\|TOPIC\|(?:HO|MAT)\|FM\|(?:BATCH )?TIME$/i.test(cells.join('|'))) {header=true;continue}
       if (!header || !cells.length) continue;
       const [day,topic,,,time] = cells;
       const d = day.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat),?\s*(\d{1,2})\s+([a-z]{3})(?:\s+(\d{4}))?$/i);
