@@ -27,3 +27,8 @@ test-results/
 
 .vercel/
 /public/inter.woff2
+
+# Private Google Apps Script backups
+/integrations/TimeSchedule.gs
+/Code.gs
+/Code.js

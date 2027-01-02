@@ -22,7 +22,7 @@ See [Gmail forwarding](https://support.google.com/mail/answer/10957?hl=en) and [
 
 ## 3. Install the reader in the dedicated account
 
-1. In the dedicated Chrome profile open [Apps Script](https://script.google.com/home) → New project. Replace Code.gs with the full contents of [TimeSchedule.gs](TimeSchedule.gs).
+1. In the dedicated Chrome profile open [Apps Script](https://script.google.com/home) → New project. Replace Code.gs with the full contents of your private TimeSchedule.gs backup. The script is kept outside GitHub. Place a copy in integrations/TimeSchedule.gs to run the optional importer tests.
 2. In Project Settings enable showing the appsscript.json manifest. In Editor replace that file with [appsscript.json](appsscript.json) and save. This enables the [advanced Gmail service](https://developers.google.com/apps-script/advanced/gmail). If using a custom Cloud project, also enable Gmail API there.
 3. On your Mac run `openssl rand -hex 32` in Terminal. Store the result privately. Use a fresh value, separate from your login and session secret.
 4. Under Project Settings → Script properties add only `TIME_SYNC_TOKEN` with the generated value. Keep the project private. Never put the token in the source, URL or chat.

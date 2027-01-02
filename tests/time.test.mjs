@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {coachingBlock} from '../public/core.js';
 import {readClasses,timeEnabled} from '../netlify/time.mjs';
-const code=readFileSync(new URL('../integrations/TimeSchedule.gs',import.meta.url),'utf8');
+const script=new URL('../integrations/TimeSchedule.gs',import.meta.url);
+const code=existsSync(script)?readFileSync(script,'utf8'):null;
+const scriptTest=code===null?test.skip:test;
 const table=(date='Wed, 30 Dec',time='-5.15PM')=>'<table>'+[['DATE','TOPIC','HO','FM','TIME'],[date,'OMET Question<br>Types','LRHO1002807','Jitender K',time]].map(row=>'<tr>'+row.map(c=>'<td><span>'+c+'</span></td>').join('')+'</tr>').join('')+'</table>';
 const context=vm.createContext({});
-vm.runInContext(code,context);
-test('TIME screenshot, year rollover and midnight',()=>{
+if(code!==null)vm.runInContext(code,context);
+scriptTest('TIME screenshot, year rollover and midnight',()=>{
  const [row]=context.parseClasses(table(),'2026-12-26');
  assert.deepEqual(coachingBlock(row),{date:'2026-12-30',minute:1035,topic:'OMET Question Types',scheduled:'17:15',startDate:'2026-12-30',endDate:'2026-12-30',start:'17:00',end:'20:15'});
  const [next]=context.parseClasses(table('Fri, 1 Jan','12:05 AM'),'2026-12-26');
@@ -18,7 +20,7 @@ test('TIME screenshot, year rollover and midnight',()=>{
  assert.throws(()=>context.parseClasses(table('Mon, 30 Dec'),'2026-12-26'));
  assert.throws(()=>context.parseClasses(table(undefined,'invalid'),'2026-12-26'));
 });
-test('only matching bodies read, future messages only, idempotent cache and token check',()=>{
+scriptTest('only matching bodies read, future messages only, idempotent cache and token check',()=>{
  const subject='DW-Schedule CAT 27 BATCH-WEEKDAY',sender='delhi.dwarka@time4education.com';
  const props={TIME_SYNC_TOKEN:'x'.repeat(40)};
  const headers=[[sender,subject],['other@example.com',subject],[sender,'27 revised CAT class SCHEDULE extra'],['owner@example.com',subject+' | 2026-12-26'],[sender,subject]];
@@ -58,7 +60,7 @@ test('optional schedule validates configuration and strips extra fields',async t
  await assert.rejects(readClasses());
 });
 
-test('manual forwards require the configured sender and TIME subject',()=>{
+scriptTest('manual forwards require the configured sender and TIME subject',()=>{
  const title='DW-Schedule CAT 27 BATCH-WEEKDAY';
  const check=(from,subject,forwarder)=>context.sourceDate([
    {name:'From',value:from},{name:'Subject',value:subject}
@@ -74,7 +76,7 @@ test('manual forwards require the configured sender and TIME subject',()=>{
    assert.equal(check(owner,'Fwd: '+value,owner),null);
 });
 
-test('December 30 schedule with short subject and MAT header',()=>{
+scriptTest('December 30 schedule with short subject and MAT header',()=>{
  const owner='owner@example.com';
  const title='DW-Schedule CAT 27 BATCH';
  const sent='2026-12-30';
@@ -89,7 +91,7 @@ test('December 30 schedule with short subject and MAT header',()=>{
  assert.deepEqual({...row},{date:'2027-01-02',topic:'Venn Diagrams',minute:1035});
 });
 
-test('multipart HTML handles decoded Gmail bytes and base64url strings',()=>{
+scriptTest('multipart HTML handles decoded Gmail bytes and base64url strings',()=>{
  const reader=vm.createContext({Utilities:{
    newBlob:bytes=>({getDataAsString:()=>Buffer.from(bytes).toString('utf8')}),
    base64DecodeWebSafe:value=>{
@@ -108,7 +110,7 @@ test('multipart HTML handles decoded Gmail bytes and base64url strings',()=>{
    ]}),html);
  }
 });
-test('January 5 MAT and TIME header with dotted PM start',()=>{
+scriptTest('January 5 MAT and TIME header with dotted PM start',()=>{
  const html=table('Tue, 5 Jan','-5.15PM').replace('>HO<','>MAT<').replace('OMET Question','DI Question');
  const [row]=context.parseClasses(html,'2027-01-02');
  assert.deepEqual(coachingBlock(row),{date:'2027-01-05',minute:1035,topic:'DI Question Types',scheduled:'17:15',startDate:'2027-01-05',endDate:'2027-01-05',start:'17:00',end:'20:15'});
